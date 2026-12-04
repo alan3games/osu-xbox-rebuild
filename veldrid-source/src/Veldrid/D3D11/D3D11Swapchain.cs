@@ -180,7 +180,9 @@ namespace Veldrid.D3D11
             if (resizeBuffers) DxgiSwapChain.ResizeBuffers(2, (int)actualWidth, (int)actualHeight, colorFormat, flags).CheckError();
 
             // Get the backbuffer from the swapchain
-            backBufferTexture = DxgiSwapChain.GetBuffer<ID3D11Texture2D>(0);
+            UwpDiagnostics.Write("V6: Before GetBuffer");
+backBufferTexture = DxgiSwapChain.GetBuffer<ID3D11Texture2D>(0);
+UwpDiagnostics.Write("V6: After GetBuffer");
 
             if (depthFormat != null)
             {
@@ -189,16 +191,22 @@ namespace Veldrid.D3D11
                     depthFormat.Value,
                     TextureUsage.DepthStencil,
                     TextureType.Texture2D);
-                depthTexture = new D3D11Texture(gd.Device, ref depthDesc);
+                UwpDiagnostics.Write("V6: Before Depth texture");
+depthTexture = new D3D11Texture(gd.Device, ref depthDesc);
+UwpDiagnostics.Write("V6: After Depth texture");
             }
 
-            var backBufferVdTexture = new D3D11Texture(
+            UwpDiagnostics.Write("V6: Wrapping backbuffer");
+var backBufferVdTexture = new D3D11Texture(
                 backBufferTexture,
                 TextureType.Texture2D,
                 D3D11Formats.ToVdFormat(colorFormat));
 
-            var desc = new FramebufferDescription(depthTexture, backBufferVdTexture);
-            framebuffer = new D3D11Framebuffer(gd.Device, ref desc)
+            UwpDiagnostics.Write("V6: Before Framebuffer description");
+var desc = new FramebufferDescription(depthTexture, backBufferVdTexture);
+UwpDiagnostics.Write("V6: After Framebuffer description");
+            UwpDiagnostics.Write("V6: Creating framebuffer");
+framebuffer = new D3D11Framebuffer(gd.Device, ref desc)
             {
                 Swapchain = this
             };
@@ -335,6 +343,8 @@ namespace Veldrid.D3D11
                 });
             }
 
+            UwpDiagnostics.Write("V6: COM dispatch completed");
+
             if ((flags & SwapChainFlags.FrameLatencyWaitableObject) > 0)
             {
                 using (var swapChain2 = DxgiSwapChain.QueryInterfaceOrNull<IDXGISwapChain2>())
@@ -342,12 +352,16 @@ namespace Veldrid.D3D11
                     if (swapChain2 != null)
                     {
                         swapChain2.MaximumFrameLatency = 1;
-                        frameLatencyWaitHandle = new FrameLatencyWaitHandle(swapChain2.FrameLatencyWaitableObject);
+                        UwpDiagnostics.Write("V6: Before Frame latency handle");
+frameLatencyWaitHandle = new FrameLatencyWaitHandle(swapChain2.FrameLatencyWaitableObject);
+UwpDiagnostics.Write("V6: After Frame latency handle");
                     }
                 }
             }
 
-            Resize(width, height);
+            UwpDiagnostics.Write("V6: Before SwapChain initial Resize");
+Resize(width, height);
+UwpDiagnostics.Write("V6: After SwapChain initial Resize");
         }
 
         private class FrameLatencyWaitHandle : WaitHandle

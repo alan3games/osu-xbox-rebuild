@@ -65,7 +65,9 @@ namespace Veldrid.D3D11
                     }
                 }
 
-                DepthStencilView = device.CreateDepthStencilView(d3dDepthTarget.DeviceTexture, dsvDesc);
+                UwpDiagnostics.Write("V6: Creating DepthStencilView");
+DepthStencilView = device.CreateDepthStencilView(d3dDepthTarget.DeviceTexture, dsvDesc);
+UwpDiagnostics.Write("V6: DepthStencilView created");
             }
 
             if (description.ColorTargets != null && description.ColorTargets.Length > 0)
@@ -113,7 +115,9 @@ namespace Veldrid.D3D11
                             rtvDesc.ViewDimension = RenderTargetViewDimension.Texture2DMultisampled;
                     }
 
-                    RenderTargetViews[i] = device.CreateRenderTargetView(d3dColorTarget.DeviceTexture, rtvDesc);
+                    UwpDiagnostics.Write("V6: Creating RenderTargetView");
+RenderTargetViews[i] = device.CreateRenderTargetView(d3dColorTarget.DeviceTexture, rtvDesc);
+UwpDiagnostics.Write("V6: RenderTargetView created");
                 }
             }
             else

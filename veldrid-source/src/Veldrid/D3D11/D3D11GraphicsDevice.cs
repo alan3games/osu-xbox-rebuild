@@ -500,7 +500,17 @@ namespace Veldrid.D3D11
             lock (immediateContextLock)
             {
                 var d3d11Sc = Util.AssertSubtype<Swapchain, D3D11Swapchain>(swapchain);
-                d3d11Sc.DxgiSwapChain.Present(d3d11Sc.SyncInterval, d3d11Sc.PresentFlags);
+                bool firstPresent = UwpDiagnostics.LastPresentTick == 0;
+
+                if (firstPresent)
+                    UwpDiagnostics.Write("V6: First Present starting");
+
+                d3d11Sc.DxgiSwapChain.Present(
+                    d3d11Sc.SyncInterval,
+                    d3d11Sc.PresentFlags).CheckError();
+
+                if (firstPresent)
+                    UwpDiagnostics.Write("V6: First Present completed");
                 UwpDiagnostics.MarkPresent();
             }
         }
