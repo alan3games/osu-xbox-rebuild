@@ -68,14 +68,14 @@ namespace osu.Framework.Platform.Xbox
             = WindowState.Fullscreen;
 
         public WindowMode DefaultWindowMode
-            => WindowMode.Fullscreen;
+            => global::osu.Framework.Configuration.WindowMode.Fullscreen;
 
         public IEnumerable<WindowMode> SupportedWindowModes
-            => new[] { WindowMode.Fullscreen };
+            => new[] { global::osu.Framework.Configuration.WindowMode.Fullscreen };
 
         public Bindable<WindowMode> WindowMode { get; }
             = new Bindable<WindowMode>(
-                WindowMode.Fullscreen);
+                global::osu.Framework.Configuration.WindowMode.Fullscreen);
 
         public ImmutableArray<Display> Displays { get; private set; }
             = ImmutableArray<Display>.Empty;
