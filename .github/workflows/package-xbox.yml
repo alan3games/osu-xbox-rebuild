@@ -1,0 +1,44 @@
+name: Package osu Xbox APPX
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+        with:
+          msbuild-architecture: x64
+
+      - name: Publish and package Xbox UWP
+        shell: pwsh
+        run: ./package-xbox-ci.ps1
+
+      - name: Upload Xbox APPX
+        uses: actions/upload-artifact@v4
+        with:
+          name: osu-Xbox-UWP-x64
+          path: xbox-output/
+          if-no-files-found: error
+
+      - name: Upload NativeAOT diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NativeAOT-Diagnostics
+          path: publish-xbox.binlog
+          if-no-files-found: warn
