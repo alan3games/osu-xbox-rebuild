@@ -442,6 +442,14 @@ public sealed partial class MainPage : Page
             {
                 BootDiagnostics.Write("HOST CRASH: " + e);
         log("host crashed: " + e);
+
+                    _ = Dispatcher.RunAsync(
+                        CoreDispatcherPriority.Normal,
+                        () =>
+                        {
+                            Info.Text = "osu! Xbox V4 - Host error:\n"
+                                + e.ToString();
+                        });
             }
         }) { Name = "Framework host", IsBackground = true };
 

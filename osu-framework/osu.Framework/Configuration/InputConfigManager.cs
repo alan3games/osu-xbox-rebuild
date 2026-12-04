@@ -1,4 +1,4 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
@@ -105,12 +105,48 @@ namespace osu.Framework.Configuration
                     // get the type that this Bindable<T> encapsulates.
                     var encapsulatedType = bindableType.GetGenericArguments()[0];
 
+#if XBOX
+                    var value = property.GetValue(handler);
+
+                    switch (value)
+                    {
+                        case Bindable<float> f:
+                            subscribe(f);
+                            break;
+
+                        case Bindable<double> d:
+                            subscribe(d);
+                            break;
+
+                        case Bindable<int> i:
+                            subscribe(i);
+                            break;
+
+                        case Bindable<bool> b:
+                            subscribe(b);
+                            break;
+
+                        case Bindable<long> l:
+                            subscribe(l);
+                            break;
+
+                        case Bindable<string> str:
+                            subscribe(str);
+                            break;
+
+                        default:
+                            Logger.Log(
+                                $"Xbox: unsupported input bindable {encapsulatedType}");
+                            break;
+                    }
+#else
                     var subscribeMethod = typeof(InputConfigManager).GetMethod(nameof(subscribe), BindingFlags.NonPublic | BindingFlags.Instance);
                     Debug.Assert(subscribeMethod != null);
 
                     // call `subscribe` with the type and bindable.
                     subscribeMethod.MakeGenericMethod(encapsulatedType)
                                    .Invoke(this, new[] { property.GetValue(handler) });
+#endif
                 }
             }
         }
