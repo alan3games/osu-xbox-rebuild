@@ -241,6 +241,14 @@ namespace osu.Framework.Graphics.Veldrid
 
             global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Before Device MaxTextureSize");
             MaxTextureSize = maxTextureSize;
+
+#if XBOX
+            currentWindowSize = new Vector2I(
+                (int)swapchain.Width,
+                (int)swapchain.Height);
+            global::Veldrid.D3D11.UwpDiagnostics.Write(
+                $"V8: Initial window size {currentWindowSize}");
+#endif
             global::Veldrid.D3D11.UwpDiagnostics.Write("V7: After Device MaxTextureSize");
         }
 

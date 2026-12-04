@@ -141,7 +141,14 @@ namespace Veldrid.D3D11
         {
             commandList?.Dispose();
             commandList = null;
+            if (UwpDiagnostics.LastPresentTick == 0)
+                UwpDiagnostics.Write("V8: Before CommandList clearState");
+
             clearState();
+
+            if (UwpDiagnostics.LastPresentTick == 0)
+                UwpDiagnostics.Write("V8: After CommandList clearState");
+
             begun = true;
         }
 

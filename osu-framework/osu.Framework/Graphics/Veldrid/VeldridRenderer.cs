@@ -102,21 +102,49 @@ namespace osu.Framework.Graphics.Veldrid
                 ubo.ResetCounters();
             uniformBufferResetList.Clear();
 
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: Before Resize");
             veldridDevice.Resize(new Vector2I((int)windowSize.X, (int)windowSize.Y));
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: After Resize");
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: Before GraphicsPipeline Begin");
             graphicsPipeline.Begin();
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: After GraphicsPipeline Begin");
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: Before BufferUpdatePipeline Begin");
             bufferUpdatePipeline.Begin();
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: After BufferUpdatePipeline Begin");
 
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: Before Base BeginFrame");
             base.BeginFrame(windowSize);
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: After Base BeginFrame");
         }
 
         protected internal override void FinishFrame()
         {
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: Before Base FinishFrame");
             base.FinishFrame();
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: After Base FinishFrame");
 
             flushTextureUploadPipeline();
 
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: Before BufferUpdatePipeline End");
             bufferUpdatePipeline.End();
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: After BufferUpdatePipeline End");
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: Before GraphicsPipeline End");
             graphicsPipeline.End();
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: After GraphicsPipeline End");
         }
 
         protected internal override void SwapBuffers()

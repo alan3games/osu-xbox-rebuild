@@ -1,4 +1,4 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
@@ -193,7 +193,13 @@ namespace osu.Framework.Graphics.Rendering
             foreach (var source in flush_source_statistics)
                 source.Value = 0;
 
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: Before GlobalUniformBuffer");
+
             globalUniformBuffer ??= ((IRenderer)this).CreateUniformBuffer<GlobalUniformData>();
+
+            if (global::Veldrid.D3D11.UwpDiagnostics.LastPresentTick == 0)
+                global::Veldrid.D3D11.UwpDiagnostics.Write("V8: After GlobalUniformBuffer");
 
             Debug.Assert(defaultQuadBatch != null);
 
