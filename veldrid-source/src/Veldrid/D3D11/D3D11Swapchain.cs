@@ -301,19 +301,37 @@ namespace Veldrid.D3D11
                 {
                     UwpDiagnostics.Write("Attaching UWP swapchain");
 
-                    var co = new ComObject(uwpSource.SwapChainPanelNative);
+                    var native = uwpSource.SwapChainPanelNative;
 
-                var swapchainPanelNative = co.QueryInterfaceOrNull<ISwapChainPanelNative>();
+                    if (native is IntPtr ptr)
+                    {
+                        if (ptr == IntPtr.Zero)
+                            throw new InvalidOperationException("UWP panel pointer is null");
 
-                if (swapchainPanelNative != null)
-                    swapchainPanelNative.SetSwapChain(DxgiSwapChain);
-                else
-                {
-                    var bgPanelNative = co.QueryInterfaceOrNull<ISwapChainBackgroundPanelNative>();
-                    if (bgPanelNative != null) bgPanelNative.SetSwapChain(DxgiSwapChain);
-                }
+                        Marshal.AddRef(ptr);
+                    }
 
-                    UwpDiagnostics.Write("UWP attachment attempted");
+                    using var co = native is IntPtr nativePtr
+                        ? new ComObject(nativePtr)
+                        : new ComObject(native);
+
+                    using var panel = co.QueryInterfaceOrNull<ISwapChainPanelNative>();
+
+                    if (panel != null)
+                    {
+                        panel.SetSwapChain(DxgiSwapChain);
+                        UwpDiagnostics.Write("UWP SwapChainPanel attached");
+                    }
+                    else
+                    {
+                        using var background = co.QueryInterfaceOrNull<ISwapChainBackgroundPanelNative>();
+
+                        if (background == null)
+                            throw new InvalidOperationException("UWP panel COM interface unavailable");
+
+                        background.SetSwapChain(DxgiSwapChain);
+                        UwpDiagnostics.Write("UWP background panel attached");
+                    }
                 });
             }
 
