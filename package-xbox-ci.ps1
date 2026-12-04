@@ -32,7 +32,7 @@ Write-Host "Publishing NativeAOT..."
     -p:PublishAot=true `
     -p:SelfContained=true `
     -bl:publish-xbox.binlog `
-    -v:m
+    -v:diag
 
 if ($LASTEXITCODE -ne 0) {
     throw "NativeAOT publish failed"

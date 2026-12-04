@@ -82,6 +82,7 @@
       <DirectPInvokeList Include="$(MSBuildProjectDirectory)\obj\WindowsAPIs.uwp.txt" />
       <LinkerArg Remove="&quot;version.lib&quot;;&quot;crypt32.lib&quot;;&quot;iphlpapi.lib&quot;;&quot;ncrypt.lib&quot;;&quot;ws2_32.lib&quot;" />
       <LinkerArg Include="&quot;WindowsApp.lib&quot;" />
+      <LinkerArg Include="/APPCONTAINER" />
     </ItemGroup>
   </Target>
 </Project>
