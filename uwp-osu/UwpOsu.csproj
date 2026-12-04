@@ -39,7 +39,7 @@
     <TrimmerRootAssembly Include="Vortice.DXGI" />
     <TrimmerRootAssembly Include="Vortice.Direct3D11" />
     <TrimmerRootAssembly Include="Vortice.D3DCompiler" />
-    <TrimmerRootAssembly Include="Vortice.XAudio2" />
+    
     <TrimmerRootAssembly Include="Vortice.Mathematics" />
     <TrimmerRootAssembly Include="osu.Framework" />
     <TrimmerRootAssembly Include="ppy.Veldrid" />
