@@ -1,4 +1,4 @@
-using Windows.ApplicationModel.Activation;
+﻿using Windows.ApplicationModel.Activation;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -18,7 +18,9 @@ sealed partial class App : Application
 
     public App()
     {
+        BootDiagnostics.Write("01 App constructor");
         InitializeComponent();
+        BootDiagnostics.Write("02 App XAML initialized");
 
         try
         {
@@ -45,6 +47,7 @@ sealed partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs e)
     {
+        BootDiagnostics.Write("03 OnLaunched");
         if (Window.Current.Content is not Frame)
             Window.Current.Content = new Frame();
 
@@ -53,6 +56,8 @@ sealed partial class App : Application
         if (frame.Content == null)
             frame.Navigate(typeof(MainPage), e.Arguments);
 
+        BootDiagnostics.Write("04 Activating window");
         Window.Current.Activate();
+        BootDiagnostics.Write("05 Window activated");
     }
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading;
 using osu.Framework;
@@ -30,7 +30,10 @@ public sealed partial class MainPage : Page
 
     public MainPage()
     {
+        BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
+        BootDiagnostics.Write("07 MainPage XAML ready");
+        Info.Text = "osu! Xbox V3 - Initializing";
 
         File.WriteAllText(statusPath, "page created\n");
         bridge.PadPointerEnabled = App.PointerMode != "system";
@@ -357,6 +360,8 @@ public sealed partial class MainPage : Page
     {
         if (started) return;
         started = true;
+        BootDiagnostics.Write("08 MainPage Loaded");
+        Info.Text = "Initializing Direct3D11 host";
 
         Veldrid.D3D11.UwpDiagnostics.Log = log;
 
@@ -395,7 +400,8 @@ public sealed partial class MainPage : Page
                 done.Wait();
                 if (error != null) throw error;
             };
-            bridge.SwapChainPanelPointer = WinRT.MarshalInspectable<SwapChainPanel>.FromManaged(Panel);
+            BootDiagnostics.Write("09 Creating panel pointer");
+        bridge.SwapChainPanelPointer = WinRT.MarshalInspectable<SwapChainPanel>.FromManaged(Panel);
             bridge.StoragePath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "osu-framework");
             log($"panel ready {bridge.PixelSize} dpi {bridge.LogicalDpi}");
             logMemory("startup");
@@ -412,7 +418,9 @@ public sealed partial class MainPage : Page
         }
         catch (Exception e)
         {
-            log("setup failed: " + e);
+            BootDiagnostics.Write("SETUP FAILED: " + e);
+        log("setup failed: " + e);
+        Info.Text = "Setup failed: " + e.Message;
             return;
         }
 
@@ -420,16 +428,20 @@ public sealed partial class MainPage : Page
         {
             try
             {
-                log("host starting");
+                BootDiagnostics.Write("10 Framework host starting");
+        log("host starting");
 
                 using var host = Host.GetUwpHost(bridge, "osu");
-                host.Run(new XboxOsuGame(log));
+                BootDiagnostics.Write("11 Host created");
+        host.Run(new XboxOsuGame(log));
+        BootDiagnostics.Write("12 Host returned");
 
                 log("host exited normally");
             }
             catch (Exception e)
             {
-                log("host crashed: " + e);
+                BootDiagnostics.Write("HOST CRASH: " + e);
+        log("host crashed: " + e);
             }
         }) { Name = "Framework host", IsBackground = true };
 
