@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/.vs/
+**/out/
+**/layout/
+*.bak
+*.pfx
+*.pdb
+*.binlog
+*.appx
+*.msix
+*.user
+*.log
+Enabled.Value

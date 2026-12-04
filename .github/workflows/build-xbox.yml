@@ -1,0 +1,61 @@
+name: Build osu Xbox UWP
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+        with:
+          msbuild-architecture: x64
+
+      - name: Check environment
+        shell: pwsh
+        run: |
+          dotnet --info
+          msbuild -version
+          Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+
+      - name: Restore dependencies
+        shell: pwsh
+        run: |
+          msbuild uwp-osu/UwpOsu.csproj `
+            -t:Restore `
+            -p:Configuration=Release `
+            -p:Platform=x64 `
+            -p:XboxPort=true
+
+      - name: Compile Xbox UWP
+        shell: pwsh
+        run: |
+          msbuild uwp-osu/UwpOsu.csproj `
+            -t:Build `
+            -p:Configuration=Release `
+            -p:Platform=x64 `
+            -p:XboxPort=true `
+            -bl:build-xbox.binlog `
+            -fl `
+            "-flp:logfile=build-xbox.log;verbosity=normal"
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Xbox-Build-Diagnostics
+          path: |
+            build-xbox.log
+            build-xbox.binlog
+          if-no-files-found: warn
