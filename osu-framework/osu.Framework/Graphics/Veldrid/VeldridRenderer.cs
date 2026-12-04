@@ -1,4 +1,4 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
@@ -75,13 +75,25 @@ namespace osu.Framework.Graphics.Veldrid
 
         protected override void Initialise(IGraphicsSurface graphicsSurface)
         {
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Before VeldridDevice");
             veldridDevice = new VeldridDevice(graphicsSurface);
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: After VeldridDevice");
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Before GraphicsPipeline");
             graphicsPipeline = new GraphicsPipeline(veldridDevice);
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: After GraphicsPipeline");
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Before BufferUpdatePipeline");
             bufferUpdatePipeline = new BasicPipeline(veldridDevice);
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: After BufferUpdatePipeline");
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Before TextureUploadPipeline");
             textureUploadPipeline = new BasicPipeline(veldridDevice);
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: After TextureUploadPipeline");
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Before StagingTexturePool");
             stagingTexturePool = new VeldridStagingTexturePool(graphicsPipeline);
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: After StagingTexturePool");
 
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Before MaxTextureSize");
             MaxTextureSize = veldridDevice.MaxTextureSize;
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: After MaxTextureSize");
         }
 
         protected internal override void BeginFrame(Vector2 windowSize)

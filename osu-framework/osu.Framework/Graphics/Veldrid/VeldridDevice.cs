@@ -1,4 +1,4 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
@@ -214,8 +214,18 @@ namespace osu.Framework.Graphics.Veldrid
                     break;
 
                 case GraphicsSurfaceType.Direct3D11:
-                    Device = GraphicsDevice.CreateD3D11(options, swapchain);
+                    global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Before CreateD3D11");
+            Device = GraphicsDevice.CreateD3D11(options, swapchain);
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: After CreateD3D11");
+                    global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Before LogD3D11");
+            #if XBOX
+                    maxTextureSize = 16384;
+                    global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Xbox native COM logging bypassed");
+                    Logger.Log("Direct3D11 initialized (Xbox UWP)");
+#else
                     Device.LogD3D11(out maxTextureSize);
+#endif
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: After LogD3D11");
                     break;
 
                 case GraphicsSurfaceType.Metal:
@@ -229,7 +239,9 @@ namespace osu.Framework.Graphics.Veldrid
 
             Logger.Log($"{nameof(UseStructuredBuffers)}: {UseStructuredBuffers}");
 
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Before Device MaxTextureSize");
             MaxTextureSize = maxTextureSize;
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: After Device MaxTextureSize");
         }
 
         /// <summary>

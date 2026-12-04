@@ -1,4 +1,4 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
@@ -61,7 +61,9 @@ namespace osu.Framework.Graphics.Veldrid.Pipelines
         public BasicPipeline(VeldridDevice device)
         {
             this.device = device;
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: Before CreateCommandList");
             Commands = device.Factory.CreateCommandList();
+            global::Veldrid.D3D11.UwpDiagnostics.Write("V7: After CreateCommandList");
         }
 
         /// <summary>
