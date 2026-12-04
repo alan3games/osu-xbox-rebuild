@@ -67,6 +67,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(XboxPort)' == 'true'">
     <Compile Remove="Testing\**" />
+    <Compile Include="Testing\TestingExtensions.cs" />
     <Compile Remove="Input\Handlers\Tablet\**" />
     <Compile Remove="Input\Handlers\Midi\**" />
     <Compile Remove="Platform\DesktopGameHost.cs" />
