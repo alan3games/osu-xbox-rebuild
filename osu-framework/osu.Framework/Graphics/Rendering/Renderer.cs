@@ -1301,7 +1301,34 @@ namespace osu.Framework.Graphics.Rendering
                 if (field.FieldType == typeof(UniformVector2))
                     checkAlignment(field, offset, 8);
 
+#if XBOX
+                if (field.FieldType == typeof(UniformBool))
+                    offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformBool>();
+                else if (field.FieldType == typeof(UniformFloat))
+                    offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformFloat>();
+                else if (field.FieldType == typeof(UniformInt))
+                    offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformInt>();
+                else if (field.FieldType == typeof(UniformMatrix3))
+                    offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformMatrix3>();
+                else if (field.FieldType == typeof(UniformMatrix4))
+                    offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformMatrix4>();
+                else if (field.FieldType == typeof(UniformPadding4))
+                    offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformPadding4>();
+                else if (field.FieldType == typeof(UniformPadding8))
+                    offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformPadding8>();
+                else if (field.FieldType == typeof(UniformPadding12))
+                    offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformPadding12>();
+                else if (field.FieldType == typeof(UniformVector2))
+                    offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformVector2>();
+                else if (field.FieldType == typeof(UniformVector3))
+                    offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformVector3>();
+                else if (field.FieldType == typeof(UniformVector4))
+                    offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformVector4>();
+                else
+                    throw new NotSupportedException("Unsupported uniform type");
+#else
                 offset += Marshal.SizeOf(field.FieldType);
+#endif
             }
 
             Type? finalPadding = suggestPadding(offset, 16);

@@ -26,7 +26,7 @@ namespace osu.Framework.Graphics.Veldrid.Buffers
 
             this.renderer = renderer;
 
-            elementSize = (uint)Marshal.SizeOf(default(TData));
+            elementSize = (uint)System.Runtime.CompilerServices.Unsafe.SizeOf<TData>();
 
             if (renderer.UseStructuredBuffers)
             {

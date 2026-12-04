@@ -22,7 +22,7 @@ namespace osu.Framework.Graphics.Veldrid.Buffers
         {
             this.renderer = renderer;
 
-            buffer = renderer.Factory.CreateBuffer(new BufferDescription((uint)Marshal.SizeOf(default(TData)), BufferUsage.UniformBuffer));
+            buffer = renderer.Factory.CreateBuffer(new BufferDescription((uint)System.Runtime.CompilerServices.Unsafe.SizeOf<TData>(), BufferUsage.UniformBuffer));
             memoryLease = NativeMemoryTracker.AddMemory(this, buffer.SizeInBytes);
         }
 

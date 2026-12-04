@@ -22,7 +22,7 @@ namespace osu.Framework.Graphics.Veldrid.Vertices
         /// <summary>
         /// The stride of the vertex of type <typeparamref name="T"/>.
         /// </summary>
-        public static readonly int STRIDE = Marshal.SizeOf(default(T));
+        public static readonly int STRIDE = System.Runtime.CompilerServices.Unsafe.SizeOf<T>();
 
         public static VertexLayoutDescription Layout { get; }
 
