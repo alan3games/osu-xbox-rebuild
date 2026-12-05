@@ -99,19 +99,24 @@ All original third-party copyright notices and licenses remain applicable.
 |:---|:---:|
 | Application startup | 🟢 Working |
 | Direct3D 11 rendering | 🟢 Working |
-| XAudio2 audio | 🟢 Working |
+| XAudio2 audio | 🟢 Initialized |
 | Xbox controller | 🟢 Working |
 | User authentication | 🟢 Working |
 | Online chat | 🟢 Working |
 | USB keyboard | 🟡 Testing |
-| USB mouse | 🟡 Experimental |
-| OSZ beatmap imports | 🟡 Partial |
-| OSK skin imports | 🟡 Testing |
-| Live file imports | 🟡 Experimental |
-| Online beatmap catalogue | 🟡 In development |
-| Gameplay stability | 🟡 In development |
-| Game modifiers | 🟡 In development |
-| Multiplayer | ⚪ Untested |
+| USB mouse | 🔴 Broken |
+| USB mouse clicks | 🔴 Broken |
+| Cursor stability | 🔴 Unstable |
+| OSZ beatmap imports | 🟢 Working |
+| OSK skin imports | ⚪ Untested |
+| Live file imports | 🟢 Working |
+| Online beatmap catalogue | 🟢 Working |
+| Beatmap search | 🟢 Working |
+| Direct beatmap downloads | 🟢 Working |
+| Gameplay stability | 🔴 Crashing |
+| Black screen prevention | 🔴 Unresolved |
+| Game modifiers | 🟢 Working |
+| Multiplayer | 🟡 Connected / Gameplay untested |
 | Official score submission | 🔴 Unavailable |
 
 ## 🚀 Development Roadmap
