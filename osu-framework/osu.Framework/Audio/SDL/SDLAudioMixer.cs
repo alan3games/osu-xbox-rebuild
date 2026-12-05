@@ -37,7 +37,21 @@ namespace osu.Framework.Audio.SDL
             var snapshot = channels;
 
             for (int i = 0; i < snapshot.Length; i++)
-                snapshot[i].Mix(dst, frames);
+            {
+                try
+                {
+                    snapshot[i].Mix(dst, frames);
+                }
+                catch (IndexOutOfRangeException e)
+                {
+                    RemoveInternal(snapshot[i]);
+
+                    Logger.Log(
+                        $"V16: Invalid audio channel removed: {snapshot[i].GetType().Name}: {e}",
+                        LoggingTarget.Runtime,
+                        LogLevel.Important);
+                }
+            }
         }
 
         protected override void AddInternal(IAudioChannel channel)

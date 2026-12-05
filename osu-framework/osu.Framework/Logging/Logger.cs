@@ -111,7 +111,11 @@ namespace osu.Framework.Logging
 
             Name = name;
             logCount = GlobalStatistics.Get<int>(nameof(Logger), Name);
+#if XBOX
+            Filename = $"{Name}.log";
+#else
             Filename = $"{session_startup_timestamp}.{Name}.log";
+#endif
         }
 
         /// <summary>
@@ -384,6 +388,38 @@ namespace osu.Framework.Logging
 
             try
             {
+#if XBOX
+                string path = Storage.GetFullPath(Filename, true);
+
+                if (!headerAdded)
+                {
+                    XboxLogRotation.Append(path,
+                        $"\n--- Session {session_startup_timestamp} ---\n" +
+                        $"{Name} Log (LogLevel: {Level})\n" +
+                        $"Running {GameIdentifier} {VersionIdentifier}\n");
+
+                    headerAdded = true;
+                }
+
+                var batch = new System.Text.StringBuilder();
+
+                foreach (string line in lines)
+                {
+                    if (batch.Length > 65536)
+                    {
+                        XboxLogRotation.Append(path, batch.ToString());
+                        batch.Clear();
+                    }
+
+                    if (line.Length > 16384)
+                        batch.AppendLine(line.Substring(0, 16384));
+                    else
+                        batch.AppendLine(line);
+                }
+
+                if (batch.Length > 0)
+                    XboxLogRotation.Append(path, batch.ToString());
+#else
                 using (var stream = Storage.GetStream(Filename, FileAccess.Write, FileMode.Append))
                 using (var writer = new StreamWriter(stream))
                 {
@@ -401,6 +437,7 @@ namespace osu.Framework.Logging
                     foreach (string line in lines)
                         writer.WriteLine(line);
                 }
+#endif
             }
             catch
             {
@@ -432,8 +469,20 @@ namespace osu.Framework.Logging
 
                 foreach (var fileInfo in logFiles)
                 {
+#if XBOX
+                    string filename = fileInfo.Name;
+                    int separator = filename.IndexOf('.');
+
+                    // Remove only expired legacy session logs.
+                    if (separator > 0 &&
+                        long.TryParse(
+                            filename.Substring(0, separator), out _) &&
+                        fileInfo.CreationTimeUtc < logCycleCutoff)
+                        fileInfo.Delete();
+#else
                     if (fileInfo.CreationTimeUtc < logCycleCutoff)
                         fileInfo.Delete();
+#endif
                 }
             }
             catch (Exception e)

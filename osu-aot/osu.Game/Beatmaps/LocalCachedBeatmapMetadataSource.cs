@@ -248,6 +248,10 @@ namespace osu.Game.Beatmaps
 
         public bool IsAtLeastVersion(int version)
         {
+#if XBOX
+            if (!Available)
+                return false;
+#endif
             try
             {
                 using (var connection = getConnection())
@@ -256,6 +260,16 @@ namespace osu.Game.Beatmaps
                     return getCacheVersion(connection) >= version;
                 }
             }
+#if XBOX
+            catch (SqliteException ex) when (
+                ex.SqliteErrorCode == 14 ||
+                ex.SqliteErrorCode == 5 ||
+                ex.SqliteErrorCode == 6)
+            {
+                log($"V16: Metadata cache temporarily unavailable: {ex.Message}");
+                return false;
+            }
+#endif
             catch (SqliteException ex) when (ex.SqliteErrorCode == 26 || ex.SqliteErrorCode == 11) // SQLITE_NOTADB, SQLITE_CORRUPT
             {
                 // if the database is corrupted then return `false` as the consumer may want to just refetch the db themselves

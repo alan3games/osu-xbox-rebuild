@@ -2,6 +2,7 @@
   <!-- Types that osu.Game instantiates through Activator.CreateInstance(Type) (parameterless constructor lookup).
        The first-run wizard stores its steps as List<Type>, so the trimmer cannot see the constructors being used. -->
   <assembly fullname="osu.Game">
+    <type fullname="osu.Game.Online.API.XboxAPIModConverter" preserve="all" />
     <!-- V15: Preserve HUD transform metadata. -->
     <type fullname="osu.Game.Screens.Play.HUD.ArgonHealthDisplay" preserve="all" />
     <type fullname="osu.Game.Screens.Play.HUD.ArgonHealthDisplayParts.ArgonHealthDisplayBar" preserve="all" />
@@ -11,4 +12,6 @@
     <type fullname="osu.Game.Overlays.FirstRunSetup.ScreenImportFromStable" preserve="all" />
     <type fullname="osu.Game.Overlays.FirstRunSetup.ScreenBehaviour" preserve="all" />
   </assembly>
+    <!-- V16: Preserve shader reflection metadata. -->
+    <assembly fullname="ppy.Veldrid.SPIRV" preserve="all" />
 </linker>

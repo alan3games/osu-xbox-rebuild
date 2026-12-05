@@ -61,7 +61,7 @@ namespace osu.Framework.Audio.SDL
 
 
 
-        public static bool Init()
+        public static bool Init(bool recovering = false)
         {
             lock (gate)
             {
@@ -102,7 +102,8 @@ namespace osu.Framework.Audio.SDL
                             Marshal.AllocHGlobal(buffer_bytes);
                     }
 
-                    Interlocked.Exchange(ref framesRendered, 0);
+                    if (!recovering)
+                        Interlocked.Exchange(ref framesRendered, 0);
                     Interlocked.Exchange(ref peakBits, 0);
 
                     source.Start();
@@ -209,7 +210,7 @@ namespace osu.Framework.Audio.SDL
                 initialised = false;
 
                 Logger.Log(
-                    $"V11: XAudio2 worker failed: {e}",
+                    $"V16: XAudio2 worker failed: {e}",
                     LoggingTarget.Runtime,
                     LogLevel.Error);
             }

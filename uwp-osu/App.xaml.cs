@@ -14,11 +14,11 @@ sealed partial class App : Application
     /// <item><b>system</b>: the console's own pointer (left stick + A) is used, shown on top of osu!'s cursor.</item>
     /// </list>
     /// </summary>
-    public static string PointerMode { get; private set; } = "hybrid";
+    public static string PointerMode { get; private set; } = "auto";
 
     public App()
     {
-        BootDiagnostics.Write("V15 BUILD - 01 App constructor");
+        BootDiagnostics.Write("V16 BUILD - 01 App constructor");
         InitializeComponent();
         BootDiagnostics.Write("02 App XAML initialized");
 
@@ -30,13 +30,13 @@ sealed partial class App : Application
             {
                 string mode = System.IO.File.ReadAllText(path).Trim().ToLowerInvariant();
 
-                if (mode == "pad" || mode == "system" || mode == "hybrid" || mode == "usb")
-                    PointerMode = mode;
+                if (mode == "auto" || mode == "pad" || mode == "system" || mode == "hybrid" || mode == "usb")
+                    PointerMode = mode == "hybrid" ? "auto" : mode;
                 else if (mode == "compat")
                     PointerMode = "system";
             }
             else
-                System.IO.File.WriteAllText(path, "hybrid\n");
+                System.IO.File.WriteAllText(path, "auto\n");
         }
         catch
         {

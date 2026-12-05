@@ -58,10 +58,104 @@ namespace osu.Framework.Threading
 
         private long frameCount;
 
+#if XBOX
+        private int audioRecoveryAttempts;
+        private long nextAudioRecovery;
+        private long audioHealthySince;
+        private long nextAudioDiagnostic;
+        private long previousAudioFrames;
+
+        private void monitorXboxAudio()
+        {
+            if (initialised_devices.Count == 0)
+                return;
+
+            long now = Environment.TickCount64;
+
+            if (SDLAudioOutput.IsInitialised)
+            {
+                if (audioHealthySince == 0)
+                    audioHealthySince = now;
+
+                if (now - audioHealthySince >= 30000)
+                    audioRecoveryAttempts = 0;
+            }
+            else
+            {
+                audioHealthySince = 0;
+
+                if (audioRecoveryAttempts < 3 &&
+                    now >= nextAudioRecovery)
+                {
+                    audioRecoveryAttempts++;
+                    nextAudioRecovery = now + 2000;
+
+                    Logger.Log(
+                        $"V16: XAudio2 recovery attempt {audioRecoveryAttempts}/3",
+                        "audio",
+                        LogLevel.Important);
+
+                    try
+                    {
+                        if (SDLAudioOutput.Init(recovering: true))
+                        {
+                            Logger.Log(
+                                "V16: XAudio2 recovery successful",
+                                "audio",
+                                LogLevel.Important);
+                        }
+                        else
+                        {
+                            Logger.Log(
+                                "V16: XAudio2 recovery failed",
+                                "audio",
+                                LogLevel.Error);
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        Logger.Error(e,
+                            "V16: Audio recovery exception",
+                            "audio");
+                    }
+
+                    nextAudioRecovery =
+                        Environment.TickCount64 + 2000;
+
+                    if (!SDLAudioOutput.IsInitialised &&
+                        audioRecoveryAttempts >= 3)
+                    {
+                        Logger.Log(
+                            "V16: Audio recovery limit reached",
+                            "audio",
+                            LogLevel.Error);
+                    }
+                }
+            }
+
+            if (now >= nextAudioDiagnostic)
+            {
+                nextAudioDiagnostic = now + 2000;
+
+                long frames = SDLAudioOutput.FramesRendered;
+                long delta = frames - previousAudioFrames;
+
+                Logger.Log(
+                    $"V16 AUDIO: Initialised={SDLAudioOutput.IsInitialised}, " +
+                    $"Frames={frames}, Delta={delta}, " +
+                    $"RecoveryAttempts={audioRecoveryAttempts}",
+                    "audio");
+
+                previousAudioFrames = frames;
+            }
+        }
+#endif
+
         private void onNewFrame()
         {
 #if XBOX
             frameCount++;
+            monitorXboxAudio();
 #else
             if (frameCount++ % 1000 == 0)
                 cpu_usage.Value = Bass.CPUUsage;

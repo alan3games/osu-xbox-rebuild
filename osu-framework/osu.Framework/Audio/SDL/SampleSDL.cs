@@ -213,17 +213,41 @@ namespace osu.Framework.Audio.SDL
 
             float[] src = audio.Samples;
             int channels = audio.Channels;
-            int length = audio.Frames;
+            int length = channels > 0
+                ? Math.Min(audio.Frames, src.Length / channels)
+                : 0;
+
+            if (length <= 0 || frames <= 0 || dst.Length < 2)
+            {
+                playing = false;
+                return;
+            }
+
+            frames = Math.Min(frames, dst.Length / 2);
 
             double vol = Volatile.Read(ref volume);
             double pan = Volatile.Read(ref balance);
             double step = (double)audio.SampleRate / SDLAudioOutput.OUTPUT_RATE * Volatile.Read(ref frequency);
+
+            if (!double.IsFinite(step) || step <= 0)
+            {
+                playing = false;
+                return;
+            }
+
+            if (!double.IsFinite(vol) || !double.IsFinite(pan))
+                return;
+
+            pan = Math.Clamp(pan, -1.0, 1.0);
 
             float gainL = (float)(vol * (pan > 0 ? 1 - pan : 1));
             float gainR = (float)(vol * (pan < 0 ? 1 + pan : 1));
 
             bool loop = looping;
             double p = position;
+
+            if (!double.IsFinite(p) || p < 0)
+                p = 0;
 
             for (int i = 0; i < frames; i++)
             {
@@ -235,7 +259,7 @@ namespace osu.Framework.Audio.SDL
                         break;
                     }
 
-                    p -= length;
+                    p %= length;
                 }
 
                 int i0 = (int)p;

@@ -21,6 +21,54 @@ public partial class XboxOsuGame : OsuGame
 {
     private readonly Action<string> log;
 
+    private string diagnosticScene = "";
+    private ulong diagnosticPeakMemory;
+    private long diagnosticNextSample;
+
+    protected override void Update()
+    {
+        base.Update();
+
+        long now = Environment.TickCount64;
+
+        string scene = ScreenStack?.CurrentScreen?.GetType().Name ?? "Loading";
+
+        bool changed = scene != diagnosticScene;
+
+        if (!changed && now < diagnosticNextSample)
+            return;
+
+        diagnosticNextSample = now + 2000;
+
+        try
+        {
+            ulong memory =
+                Windows.System.MemoryManager.AppMemoryUsage;
+
+            ulong limit =
+                Windows.System.MemoryManager.AppMemoryUsageLimit;
+
+            if (changed)
+            {
+                diagnosticScene = scene;
+                diagnosticPeakMemory = 0;
+            }
+
+            diagnosticPeakMemory =
+                Math.Max(diagnosticPeakMemory, memory);
+
+            log($"V16 SCENE: {scene}, " +
+                $"RAM={memory / 1048576} MB, " +
+                $"Peak={diagnosticPeakMemory / 1048576} MB, " +
+                $"Limit={limit / 1048576} MB");
+        }
+        catch (Exception e)
+        {
+            log($"V16 scene diagnostics error: {e.Message}");
+        }
+    }
+
+
     public XboxOsuGame(Action<string> log)
         : base()
     {

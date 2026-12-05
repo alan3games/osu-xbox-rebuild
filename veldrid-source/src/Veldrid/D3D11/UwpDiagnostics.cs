@@ -8,6 +8,7 @@ namespace Veldrid.D3D11
         public static Action<string> Log;
 
         public static long LastPresentTick;
+        public static long PresentCount;
 
         public static Action<Action> RunOnUiThread;
 
@@ -35,6 +36,7 @@ namespace Veldrid.D3D11
 
         public static void MarkPresent()
         {
+            Interlocked.Increment(ref PresentCount);
             Interlocked.Exchange(
                 ref LastPresentTick,
                 Environment.TickCount64);

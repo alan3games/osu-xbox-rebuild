@@ -18,7 +18,7 @@ internal static class BootDiagnostics
                     ApplicationData.Current.LocalFolder.Path,
                     "boot.log");
 
-                File.AppendAllText(path,
+                osu.Framework.Logging.XboxLogRotation.Append(path,
                     $"{DateTime.Now:HH:mm:ss.fff} {message}\n");
             }
         }

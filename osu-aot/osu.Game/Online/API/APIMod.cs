@@ -14,6 +14,9 @@ using osu.Game.Scoring;
 
 namespace osu.Game.Online.API
 {
+#if XBOX
+    [Newtonsoft.Json.JsonConverter(typeof(XboxAPIModConverter))]
+#endif
     [MessagePackObject]
     public class APIMod : IEquatable<APIMod>, IConfiguredMod
     {

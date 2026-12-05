@@ -19,7 +19,11 @@ namespace osu.Framework.Graphics.Shaders
         /// <summary>
         /// A cache-busting mechanism to be used for when the cross-compilation output changes (i.e. a change to the cross-compiler itself), but the input is not affected.
         /// </summary>
+        #if XBOX
+        private const int cache_version = 2;
+#else
         private const int cache_version = 1;
+#endif
 
         public Storage? CacheStorage { private get; set; }
 

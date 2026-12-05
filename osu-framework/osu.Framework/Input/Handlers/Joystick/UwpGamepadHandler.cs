@@ -17,6 +17,8 @@ namespace osu.Framework.Input.Handlers.Joystick
         private readonly UwpHostBridge bridge;
 
         private UwpGamepadButtons previous;
+        private bool previousAnalogActivity;
+        private bool previousPadSelected;
         private readonly Stopwatch clock = Stopwatch.StartNew();
 
         private Vector2 position;
@@ -131,6 +133,28 @@ namespace osu.Framework.Input.Handlers.Joystick
 
             var r = reading.Value;
 
+            float activationThreshold =
+                Math.Max(0.15f, DeadzoneThreshold.Value);
+
+            bool analogActivity =
+                Math.Abs(r.LeftThumbstickX) > activationThreshold ||
+                Math.Abs(r.LeftThumbstickY) > activationThreshold ||
+                Math.Abs(r.RightThumbstickX) > activationThreshold ||
+                Math.Abs(r.RightThumbstickY) > activationThreshold ||
+                r.LeftTrigger > 0.2f ||
+                r.RightTrigger > 0.2f;
+
+            bool newButton =
+                (r.Buttons & ~previous) != UwpGamepadButtons.None;
+
+            if (newButton ||
+                (analogActivity && !previousAnalogActivity))
+            {
+                bridge.NotifyPadActivity();
+            }
+
+            previousAnalogActivity = analogActivity;
+
             foreach (var mapping in mappings)
             {
                 bool before = (previous & mapping.Source) != 0;
@@ -173,7 +197,17 @@ namespace osu.Framework.Input.Handlers.Joystick
                     new KeyboardKeyInput(Key.Escape, menu));
             }
 
-            if (!bridge.PadPointerEnabled)
+            bool selected = bridge.PadSelected;
+
+            if (selected != previousPadSelected)
+            {
+                leftPressed = false;
+                rightPressed = false;
+                previousPadSelected = selected;
+            }
+
+            if (!bridge.PadPointerEnabled ||
+                !selected)
             {
                 mouseButton(MouseButton.Left, false, ref leftPressed);
                 mouseButton(MouseButton.Right, false, ref rightPressed);
@@ -260,8 +294,9 @@ namespace osu.Framework.Input.Handlers.Joystick
 
             old = down;
 
-            PendingInputs.Enqueue(
-                new MouseButtonInput(button, down));
+            bridge.PostPadPointerButton(
+                button == MouseButton.Left ? 0 : 2,
+                down);
         }
 
         private void releaseAll()
@@ -275,6 +310,7 @@ namespace osu.Framework.Input.Handlers.Joystick
             }
 
             previous = UwpGamepadButtons.None;
+            previousAnalogActivity = false;
 
             for (int i = 0; i < 6; i++)
                 axis((JoystickAxisSource)i, 0);

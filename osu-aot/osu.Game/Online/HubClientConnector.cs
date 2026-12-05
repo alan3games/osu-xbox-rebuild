@@ -64,10 +64,17 @@ namespace osu.Game.Online
                     options.Headers.Add(CLIENT_SESSION_ID_HEADER, API.SessionIdentifier.ToString());
                 });
 
+#if XBOX
+            builder.Services.AddSingleton<
+                Microsoft.AspNetCore.SignalR.Protocol.IHubProtocol>(
+                new XboxProtocol.XboxMessagePackHubProtocol(
+                    SignalRUnionWorkaroundResolver.OPTIONS));
+#else
             builder.AddMessagePackProtocol(options =>
             {
                 options.SerializerOptions = SignalRUnionWorkaroundResolver.OPTIONS;
             });
+#endif
 
             var newConnection = builder.Build();
 

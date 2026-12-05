@@ -17,6 +17,66 @@ namespace osu.Framework.Platform.Xbox
         private float pointerX, pointerY;
         private bool pointerReady;
         private long lastUsbMovement = -1000;
+        private long lastPadActivity = -1000;
+        private bool padSelected;
+
+        public bool AutomaticInput { get; set; }
+
+        public bool PadSelected
+        {
+            get
+            {
+                lock (pointerLock)
+                    return !AutomaticInput || padSelected;
+            }
+        }
+
+        private void selectInput(bool controller)
+        {
+            if (!AutomaticInput || padSelected == controller)
+                return;
+
+            for (int i = 0; i < 5; i++)
+                PointerButtonChanged?.Invoke(i, false);
+
+            padSelected = controller;
+
+            osu.Framework.Logging.Logger.Log(
+                controller
+                    ? "V16 INPUT: Mouse -> Controller"
+                    : "V16 INPUT: Controller -> Mouse",
+                osu.Framework.Logging.LoggingTarget.Input);
+        }
+
+        public void NotifyPadActivity()
+        {
+            if (!IsActive || !AutomaticInput)
+                return;
+
+            lock (pointerLock)
+            {
+                lastPadActivity = Environment.TickCount64;
+                selectInput(true);
+            }
+        }
+
+        public void NotifyKeyboardActivity()
+        {
+            if (!IsActive || !AutomaticInput)
+                return;
+
+            lock (pointerLock)
+                selectInput(false);
+        }
+
+        public bool AcceptSystemPointerButton
+        {
+            get
+            {
+                lock (pointerLock)
+                    return !AutomaticInput || !padSelected;
+            }
+        }
 
         public void MoveUsbPointerRelative(float dx, float dy)
         {
@@ -25,7 +85,17 @@ namespace osu.Framework.Platform.Xbox
 
             lock (pointerLock)
             {
-                lastUsbMovement = Environment.TickCount64;
+                long now = Environment.TickCount64;
+
+                if (AutomaticInput)
+                {
+                    if (padSelected && now - lastPadActivity < 100)
+                        return;
+
+                    selectInput(false);
+                }
+
+                lastUsbMovement = now;
                 MovePointerRelative(dx, dy);
             }
         }
@@ -37,7 +107,12 @@ namespace osu.Framework.Platform.Xbox
 
             lock (pointerLock)
             {
-                if (Environment.TickCount64 - lastUsbMovement < 350)
+                if (AutomaticInput)
+                {
+                    if (!padSelected)
+                        return;
+                }
+                else if (Environment.TickCount64 - lastUsbMovement < 350)
                     return;
 
                 MovePointerRelative(dx, dy);
@@ -170,7 +245,46 @@ namespace osu.Framework.Platform.Xbox
         }
 
         public void PostPointerButton(int button, bool pressed)
-            => PointerButtonChanged?.Invoke(button, pressed);
+        {
+            lock (pointerLock)
+            {
+                if (!IsActive || (AutomaticInput && padSelected))
+                    return;
+
+                PointerButtonChanged?.Invoke(button, pressed);
+            }
+        }
+
+        public void PostPadPointerButton(int button, bool pressed)
+        {
+            lock (pointerLock)
+            {
+                if (!IsActive || !PadPointerEnabled ||
+                    (AutomaticInput && !padSelected))
+                    return;
+
+                PointerButtonChanged?.Invoke(button, pressed);
+            }
+        }
+
+        public bool NotifySystemPointerActivity()
+        {
+            lock (pointerLock)
+            {
+                if (!IsActive)
+                    return false;
+
+                if (!AutomaticInput)
+                    return true;
+
+                if (padSelected &&
+                    Environment.TickCount64 - lastPadActivity < 100)
+                    return false;
+
+                selectInput(false);
+                return true;
+            }
+        }
 
         public void PostPointerWheel(float x, float y, bool precise)
             => PointerWheelChanged?.Invoke(x, y, precise);
