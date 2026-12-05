@@ -1,4 +1,4 @@
-﻿#if XBOX
+#if XBOX
 
 using System;
 using System.Drawing;
@@ -16,6 +16,33 @@ namespace osu.Framework.Platform.Xbox
         private readonly object pointerLock = new object();
         private float pointerX, pointerY;
         private bool pointerReady;
+        private long lastUsbMovement = -1000;
+
+        public void MoveUsbPointerRelative(float dx, float dy)
+        {
+            if (!IsActive || (dx == 0 && dy == 0))
+                return;
+
+            lock (pointerLock)
+            {
+                lastUsbMovement = Environment.TickCount64;
+                MovePointerRelative(dx, dy);
+            }
+        }
+
+        public void MovePadPointerRelative(float dx, float dy)
+        {
+            if (!IsActive || !PadPointerEnabled)
+                return;
+
+            lock (pointerLock)
+            {
+                if (Environment.TickCount64 - lastUsbMovement < 350)
+                    return;
+
+                MovePointerRelative(dx, dy);
+            }
+        }
 
         public void MovePointerRelative(float dx, float dy)
         {

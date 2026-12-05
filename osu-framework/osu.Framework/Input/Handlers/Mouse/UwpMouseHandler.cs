@@ -1,4 +1,4 @@
-﻿#if XBOX
+#if XBOX
 
 using System.Collections.Generic;
 using osu.Framework.Bindables;
@@ -16,6 +16,7 @@ namespace osu.Framework.Input.Handlers.Mouse
         private readonly HashSet<MouseButton> pressed = new();
         private readonly object sync = new();
         private int receivedMoves;
+        private int receivedButtons;
 
         public BindableFloat MouseSpeed { get; }
             = new BindableFloat(1f)
@@ -49,7 +50,7 @@ namespace osu.Framework.Input.Handlers.Mouse
             if (!base.Initialize(host))
                 return false;
 
-            Log($"V13: Mouse initialized. Enabled={Enabled.Value}");
+            Log($"V15: Mouse initialized. Enabled={Enabled.Value}");
             bridge.PointerMoved += onMove;
             bridge.PointerButtonChanged += onButton;
             bridge.PointerWheelChanged += onWheel;
@@ -74,7 +75,7 @@ namespace osu.Framework.Input.Handlers.Mouse
             int count = System.Threading.Interlocked.Increment(ref receivedMoves);
 
             if (count <= 5 || count % 1000 == 0)
-                Log($"V13: Mouse move #{count}, X={x}, Y={y}, Enabled={Enabled.Value}, Active={bridge.IsActive}");
+                Log($"V15: Mouse move #{count}, X={x}, Y={y}, Enabled={Enabled.Value}, Active={bridge.IsActive}");
 
             if (!Enabled.Value || !bridge.IsActive)
                 return;
@@ -125,8 +126,16 @@ namespace osu.Framework.Input.Handlers.Mouse
                     : pressed.Remove(mapped);
 
                 if (changed)
+                {
+                    int count = System.Threading.Interlocked.Increment(
+                        ref receivedButtons);
+
+                    if (count <= 100 || count % 1000 == 0)
+                        Log($"V15 BUTTON #{count}: {mapped}, Down={down}");
+
                     PendingInputs.Enqueue(
                         new MouseButtonInput(mapped, down));
+                }
             }
         }
 

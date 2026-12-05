@@ -1,4 +1,4 @@
-﻿#if XBOX
+#if XBOX
 
 using System;
 using System.Collections.Generic;
@@ -202,7 +202,7 @@ namespace osu.Framework.Input.Handlers.Joystick
 
             if (dx != 0 || dy != 0)
             {
-                bridge.MovePointerRelative(
+                bridge.MovePadPointerRelative(
                     dx * speed * dt,
                     dy * speed * dt);
             }

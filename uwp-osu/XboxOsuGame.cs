@@ -43,7 +43,7 @@ public partial class XboxOsuGame : OsuGame
 
         Directory.CreateDirectory(folder);
 
-        log($"V14: Live import directory: {folder}");
+        log($"V15: Live import directory: {folder}");
 
         while (!token.IsCancellationRequested)
         {
@@ -90,14 +90,14 @@ public partial class XboxOsuGame : OsuGame
 
                         token.ThrowIfCancellationRequested();
 
-                        log($"V14: Importing {Path.GetFileName(path)}");
+                        log($"V15: Importing {Path.GetFileName(path)}");
 
                         await Import(new string[] { path })
                             .ConfigureAwait(false);
 
                         processed[path] = signature;
 
-                        log($"V14: Import task completed: {Path.GetFileName(path)}");
+                        log($"V15: Import task completed: {Path.GetFileName(path)}");
                     }
                     catch (IOException)
                     {
@@ -113,7 +113,7 @@ public partial class XboxOsuGame : OsuGame
                     }
                     catch (Exception e)
                     {
-                        log($"V14: Import error: {e}");
+                        log($"V15: Import error: {e}");
                     }
                 }
             }
@@ -123,7 +123,7 @@ public partial class XboxOsuGame : OsuGame
             }
             catch (Exception e)
             {
-                log($"V14: Import scan error: {e}");
+                log($"V15: Import scan error: {e}");
             }
 
             try
@@ -169,6 +169,6 @@ public partial class XboxOsuGame : OsuGame
         var token = importCancellation.Token;
         _ = Task.Run(() => WatchImports(token), token);
 
-        log("V14: Live import service started");
+        log("V15: Live import service started");
     }
 }

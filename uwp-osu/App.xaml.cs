@@ -1,4 +1,4 @@
-﻿using Windows.ApplicationModel.Activation;
+using Windows.ApplicationModel.Activation;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -18,7 +18,7 @@ sealed partial class App : Application
 
     public App()
     {
-        BootDiagnostics.Write("V14 BUILD - 01 App constructor");
+        BootDiagnostics.Write("V15 BUILD - 01 App constructor");
         InitializeComponent();
         BootDiagnostics.Write("02 App XAML initialized");
 
@@ -30,8 +30,8 @@ sealed partial class App : Application
             {
                 string mode = System.IO.File.ReadAllText(path).Trim().ToLowerInvariant();
 
-                if (mode == "pad" || mode == "system" || mode == "hybrid")
-                    PointerMode = mode == "system" ? "hybrid" : mode;
+                if (mode == "pad" || mode == "system" || mode == "hybrid" || mode == "usb")
+                    PointerMode = mode;
                 else if (mode == "compat")
                     PointerMode = "system";
             }

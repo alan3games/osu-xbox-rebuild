@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Threading;
 using osu.Framework;
@@ -33,10 +33,12 @@ public sealed partial class MainPage : Page
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V14 - Initializing";
+        Info.Text = "osu! Xbox V15 - Initializing";
 
         File.WriteAllText(statusPath, "page created\n");
-        bridge.PadPointerEnabled = App.PointerMode != "system";
+        bridge.PadPointerEnabled =
+            App.PointerMode == "hybrid" ||
+            App.PointerMode == "pad";
         File.AppendAllText(statusPath, $"pointer mode: {App.PointerMode}\n");
         bridge.PadPointerMoved += (x, y) => { rawX = x; rawY = y; moveStamp = Environment.TickCount64; };
 
@@ -74,7 +76,7 @@ public sealed partial class MainPage : Page
         {
             var p = e.GetCurrentPoint(Panel).Position;
             panelMoves++;
-            if (App.PointerMode == "pad")
+            if (App.PointerMode != "system")
                 return;
             panelStamp = Environment.TickCount64;
             moveStamp = panelStamp;
@@ -97,17 +99,17 @@ public sealed partial class MainPage : Page
             {
                 rawMouse++;
                 if (++rawLogs <= 20 || rawLogs % 100 == 0)
-                    log($"V14 RAW: #{rawLogs}, DX={e.MouseDelta.X}, DY={e.MouseDelta.Y}, sensitivity={bridge.RawMouseSensitivity}");
+                    log($"V15 RAW: #{rawLogs}, DX={e.MouseDelta.X}, DY={e.MouseDelta.Y}, sensitivity={bridge.RawMouseSensitivity}");
                 if (App.PointerMode == "pad")
                     return;
 
-                if (App.PointerMode != "hybrid" &&
+                if (App.PointerMode == "system" &&
                     Environment.TickCount64 - moveStamp < 100)
                     return;
 
                 rawFallback++;
 
-                bridge.MovePointerRelative(
+                bridge.MoveUsbPointerRelative(
                     e.MouseDelta.X * bridge.RawMouseSensitivity,
                     e.MouseDelta.Y * bridge.RawMouseSensitivity);
             };
@@ -117,15 +119,15 @@ public sealed partial class MainPage : Page
 
         // Hiding the system pointer (PointerCursor = null) stops its move events on Xbox (build 16: moves 0) but presses and raw mouse movement
         // still arrive, so in "hybrid" mode the raw deltas below drive the osu! cursor.
-        if (App.PointerMode == "hybrid")
+        if (App.PointerMode == "hybrid" ||
+            App.PointerMode == "usb")
         {
-            try { coreWin.PointerCursor =
-                new CoreCursor(CoreCursorType.Arrow, 0); } catch (Exception ex) { log("hide system pointer failed: " + ex.Message); }
+            try { coreWin.PointerCursor = null; } catch (Exception ex) { log("hide system pointer failed: " + ex.Message); }
         }
         coreWin.PointerMoved += (_, e) =>
         {
             coreMoves++;
-            if (App.PointerMode == "pad")
+            if (App.PointerMode != "system")
                 return;
             moveStamp = Environment.TickCount64;
             rawX = e.CurrentPoint.Position.X;
@@ -139,13 +141,13 @@ public sealed partial class MainPage : Page
             corePresses++;
             var pt = e.CurrentPoint;
             logPress("core", pt.PointerDevice.PointerDeviceType.ToString(), pt.Properties.PointerUpdateKind);
-            if (App.PointerMode != "hybrid" &&
+            if (App.PointerMode == "system" &&
                 Environment.TickCount64 - panelStamp < 500) return;
             postButton(pt.Position, pt.Properties.PointerUpdateKind, true);
         };
         coreWin.PointerReleased += (_, e) =>
         {
-            if (App.PointerMode != "hybrid" &&
+            if (App.PointerMode == "system" &&
                 Environment.TickCount64 - panelStamp < 500) return;
             var pt = e.CurrentPoint;
             postButton(pt.Position, pt.Properties.PointerUpdateKind, false);
@@ -304,7 +306,7 @@ public sealed partial class MainPage : Page
         // Make sure the framework knows where the pointer is before the button changes (e.g. touch or a pointer that jumped).
         // In hybrid mode the console pointer is hidden and stays put, so its press position is stale (A and the mouse buttons come through it).
         // The pad / raw mouse already placed the osu! cursor; moving it to the stale position is what made it snap back on every click.
-        if (App.PointerMode != "hybrid")
+        if (App.PointerMode == "system")
             bridge.PostPointerMove((float)pos.X, (float)pos.Y);
 
         switch (kind)
@@ -429,8 +431,8 @@ public sealed partial class MainPage : Page
             long lastPresent = Interlocked.Read(
                 ref Veldrid.D3D11.UwpDiagnostics.LastPresentTick);
 
-            log($"V14: Last present age: {(lastPresent == 0 ? -1 : Environment.TickCount64 - lastPresent)} ms");
-            log($"V14: Active={bridge.IsActive}, Size={bridge.PixelSize}, DPI={bridge.LogicalDpi}");
+            log($"V15: Last present age: {(lastPresent == 0 ? -1 : Environment.TickCount64 - lastPresent)} ms");
+            log($"V15: Active={bridge.IsActive}, Size={bridge.PixelSize}, DPI={bridge.LogicalDpi}");
             log($"input counts: panel moves {panelMoves}, panel presses {panelPresses}, core moves {coreMoves}, core presses {corePresses}, keys {keyCount}, raw mouse {rawMouse}, raw fallback {rawFallback}");
         };
             memoryTimer.Start();
@@ -446,7 +448,7 @@ public sealed partial class MainPage : Page
                     return;
 
                 Info.Visibility = Visibility.Collapsed;
-                log("V14: Startup overlay hidden");
+                log("V15: Startup overlay hidden");
                 presentTimer.Stop();
             };
 
@@ -484,7 +486,7 @@ public sealed partial class MainPage : Page
                         () =>
                         {
                             Info.Visibility = Visibility.Visible;
-                            Info.Text = "osu! Xbox V14 - Host error:\n"
+                            Info.Text = "osu! Xbox V15 - Host error:\n"
                                 + e.ToString();
                         });
             }
