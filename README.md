@@ -142,7 +142,6 @@ All original third-party copyright notices and licenses remain applicable.
 | Graphics API | Direct3D 11 |
 | Audio API | XAudio2 |
 | Build system | GitHub Actions |
-| Development environment | Android / Termux |
 
 ## ⚠️ Experimental Software
 
