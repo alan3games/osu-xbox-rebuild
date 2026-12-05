@@ -1,5 +1,9 @@
 ﻿using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using System.IO.Compression;
 using System.Linq;
 using Windows.Storage;
 using osu.Framework.Input.Handlers;
@@ -18,7 +22,7 @@ public partial class XboxOsuGame : OsuGame
     private readonly Action<string> log;
 
     public XboxOsuGame(Action<string> log)
-        : base(GetStartupImports(log))
+        : base()
     {
         this.log = log;
 
@@ -26,38 +30,120 @@ public partial class XboxOsuGame : OsuGame
         XboxEnumDropdowns.Register();
     }
 
-    private static string[] GetStartupImports(Action<string> log)
+    private readonly CancellationTokenSource importCancellation = new();
+
+    private async Task WatchImports(CancellationToken token)
     {
-        try
+        string folder = Path.Combine(
+            ApplicationData.Current.LocalFolder.Path,
+            "Import");
+
+        var observed = new Dictionary<string, (long Size, long Stamp)>();
+        var processed = new Dictionary<string, (long Size, long Stamp)>();
+
+        Directory.CreateDirectory(folder);
+
+        log($"V13: Live import directory: {folder}");
+
+        while (!token.IsCancellationRequested)
         {
-            string folder = Path.Combine(
-                ApplicationData.Current.LocalFolder.Path,
-                "Import");
+            try
+            {
+                foreach (string path in Directory.GetFiles(folder))
+                {
+                    token.ThrowIfCancellationRequested();
 
-            Directory.CreateDirectory(folder);
+                    string ext = Path.GetExtension(path);
 
-            string[] files = Directory
-                .EnumerateFiles(folder)
-                .Where(path =>
-                    string.Equals(Path.GetExtension(path),
-                        ".osz", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(Path.GetExtension(path),
-                        ".osk", StringComparison.OrdinalIgnoreCase))
-                .ToArray();
+                    if (!ext.Equals(".osz", StringComparison.OrdinalIgnoreCase) &&
+                        !ext.Equals(".osk", StringComparison.OrdinalIgnoreCase))
+                        continue;
 
-            log($"V12: Import directory: {folder}");
-            log($"V12: Found {files.Length} import files");
+                    try
+                    {
+                        var info = new FileInfo(path);
+                        var signature = (info.Length, info.LastWriteTimeUtc.Ticks);
 
-            foreach (string file in files)
-                log($"V12: Queued import: {Path.GetFileName(file)}");
+                        if (info.Length == 0)
+                            continue;
 
-            return files;
+                        if (processed.TryGetValue(path, out var done) &&
+                            done == signature)
+                            continue;
+
+                        if (!observed.TryGetValue(path, out var previous) ||
+                            previous != signature)
+                        {
+                            observed[path] = signature;
+                            continue;
+                        }
+
+                        using (var stream = File.Open(
+                            path, FileMode.Open,
+                            FileAccess.Read, FileShare.None))
+                        using (var archive = new ZipArchive(
+                            stream, ZipArchiveMode.Read))
+                        {
+                            if (archive.Entries.Count == 0)
+                                continue;
+                        }
+
+                        token.ThrowIfCancellationRequested();
+
+                        log($"V13: Importing {Path.GetFileName(path)}");
+
+                        await Import(new string[] { path })
+                            .ConfigureAwait(false);
+
+                        processed[path] = signature;
+
+                        log($"V13: Import task completed: {Path.GetFileName(path)}");
+                    }
+                    catch (IOException)
+                    {
+                        // File may still be uploading.
+                    }
+                    catch (InvalidDataException)
+                    {
+                        // ZIP archive may be incomplete.
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception e)
+                    {
+                        log($"V13: Import error: {e}");
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception e)
+            {
+                log($"V13: Import scan error: {e}");
+            }
+
+            try
+            {
+                await Task.Delay(2000, token)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
         }
-        catch (Exception e)
-        {
-            log($"V12: Import scan failed: {e}");
-            return Array.Empty<string>();
-        }
+    }
+
+    protected override void Dispose(bool isDisposing)
+    {
+        if (isDisposing)
+            importCancellation.Cancel();
+
+        base.Dispose(isDisposing);
     }
 
     public override SettingsSubsection CreateSettingsSubsectionFor(InputHandler handler)
@@ -79,5 +165,10 @@ public partial class XboxOsuGame : OsuGame
     {
         base.LoadComplete();
         log("osu.Game LoadComplete");
+
+        var token = importCancellation.Token;
+        _ = Task.Run(() => WatchImports(token), token);
+
+        log("V13: Live import service started");
     }
 }

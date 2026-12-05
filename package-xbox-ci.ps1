@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $root = Join-Path $PSScriptRoot "uwp-osu"
 $layout = Join-Path $PSScriptRoot "xbox-layout"
@@ -92,7 +92,7 @@ $manifest = $manifest.Replace(
 
 $manifest = $manifest.Replace(
     'Version="1.0.0.0"',
-    'Version="1.0.12.0" ProcessorArchitecture="x64"'
+    'Version="1.0.13.0" ProcessorArchitecture="x64"'
 )
 
 $manifest | Set-Content `

@@ -120,7 +120,27 @@ namespace osu.Framework.Platform.Xbox
             => KeyChanged?.Invoke(key, pressed);
 
         public void PostPointerMove(float x, float y)
-            => PointerMoved?.Invoke(x, y);
+        {
+            lock (pointerLock)
+            {
+                var size = PixelSize;
+                float scale = LogicalDpi / 96f;
+
+                pointerX = Math.Clamp(
+                    x * scale, 0f,
+                    Math.Max(0, size.Width - 1));
+
+                pointerY = Math.Clamp(
+                    y * scale, 0f,
+                    Math.Max(0, size.Height - 1));
+
+                pointerReady = true;
+
+                PointerMoved?.Invoke(
+                    pointerX / scale,
+                    pointerY / scale);
+            }
+        }
 
         public void PostPointerButton(int button, bool pressed)
             => PointerButtonChanged?.Invoke(button, pressed);

@@ -155,12 +155,16 @@ namespace osu.Game.Graphics.UserInterface
         /// <param name="newValue">Expected count value after modification.</param>
         protected virtual void TransformCount(T currentValue, T newValue)
         {
+            #if XBOX
+            DisplayedCount = newValue;
+#else
             double rollingTotalDuration =
                 IsRollingProportional
                     ? GetProportionalDuration(currentValue, newValue)
                     : RollingDuration;
 
             this.TransformTo(nameof(DisplayedCount), newValue, rollingTotalDuration, RollingEasing);
+#endif
         }
 
         /// <summary>

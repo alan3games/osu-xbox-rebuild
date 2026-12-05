@@ -1,4 +1,4 @@
-#if XBOX
+﻿#if XBOX
 
 using System;
 using System.Collections.Generic;
@@ -55,9 +55,9 @@ namespace osu.Framework.Platform.Xbox
         protected override IEnumerable<InputHandler>
             CreateAvailableInputHandlers()
         {
-            yield return new UwpGamepadHandler(bridge);
-            yield return new UwpKeyboardHandler(bridge);
             yield return new UwpMouseHandler(bridge);
+            yield return new UwpKeyboardHandler(bridge);
+            yield return new UwpGamepadHandler(bridge);
         }
 
         public override IEnumerable<string> UserStoragePaths

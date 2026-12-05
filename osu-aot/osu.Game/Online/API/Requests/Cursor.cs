@@ -13,6 +13,11 @@ namespace osu.Game.Online.API.Requests
     /// </summary>
     public class Cursor
     {
+        [JsonConstructor]
+        public Cursor()
+        {
+        }
+
         [UsedImplicitly]
         [JsonExtensionData]
         public IDictionary<string, JToken> Properties { get; set; } = new Dictionary<string, JToken>();

@@ -1,5 +1,10 @@
 ﻿<linker>
+  <assembly fullname="Newtonsoft.Json">
+    <type fullname="Newtonsoft.Json.Converters.StringEnumConverter" preserve="all" />
+    <type fullname="Newtonsoft.Json.Serialization.JsonArrayContract" preserve="all" />
+  </assembly>
   <assembly fullname="osu.Game">
+    <type fullname="osu.Game.IO.Serialization.Converters.SnakeCaseStringEnumConverter" preserve="all" />
     <type fullname="osu.Game.Beatmaps.APIBeatmapTag" preserve="all" />
     <type fullname="osu.Game.Beatmaps.APIFailTimes" preserve="all" />
     <type fullname="osu.Game.Beatmaps.BeatmapMetadata" preserve="all" />
@@ -100,6 +105,7 @@
     <type fullname="osu.Game.Online.API.Requests.Responses.LivenessProbeResponse" preserve="all" />
     <type fullname="osu.Game.Online.API.Requests.Responses.PutBeatmapSetResponse" preserve="all" />
     <type fullname="osu.Game.Online.API.Requests.Responses.SoloScoreInfo" preserve="all" />
+    <type fullname="osu.Game.Online.API.Requests.Cursor" preserve="all" />
     <type fullname="osu.Game.Online.API.Requests.ResponseWithCursor" preserve="all" />
     <type fullname="osu.Game.Online.API.Requests.SearchBeatmapSetsResponse" preserve="all" />
     <type fullname="osu.Game.Online.API.Requests.SearchUsersResponse" preserve="all" />

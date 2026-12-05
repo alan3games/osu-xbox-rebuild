@@ -33,7 +33,7 @@ public sealed partial class MainPage : Page
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V12 - Initializing";
+        Info.Text = "osu! Xbox V13 - Initializing";
 
         File.WriteAllText(statusPath, "page created\n");
         bridge.PadPointerEnabled = App.PointerMode != "system";
@@ -74,7 +74,7 @@ public sealed partial class MainPage : Page
         {
             var p = e.GetCurrentPoint(Panel).Position;
             panelMoves++;
-            if (App.PointerMode == "hybrid")
+            if (App.PointerMode == "pad")
                 return;
             panelStamp = Environment.TickCount64;
             moveStamp = panelStamp;
@@ -97,8 +97,10 @@ public sealed partial class MainPage : Page
             {
                 rawMouse++;
                 if (rawLogs++ < 5) log($"raw mouse delta {e.MouseDelta.X},{e.MouseDelta.Y}");
-                if (App.PointerMode != "hybrid" &&
-                    Environment.TickCount64 - moveStamp < 500)
+                if (App.PointerMode == "pad")
+                    return;
+
+                if (Environment.TickCount64 - moveStamp < 100)
                     return;
 
                 rawFallback++;
@@ -120,7 +122,7 @@ public sealed partial class MainPage : Page
         coreWin.PointerMoved += (_, e) =>
         {
             coreMoves++;
-            if (App.PointerMode == "hybrid")
+            if (App.PointerMode == "pad")
                 return;
             moveStamp = Environment.TickCount64;
             rawX = e.CurrentPoint.Position.X;
@@ -424,8 +426,8 @@ public sealed partial class MainPage : Page
             long lastPresent = Interlocked.Read(
                 ref Veldrid.D3D11.UwpDiagnostics.LastPresentTick);
 
-            log($"V12: Last present age: {(lastPresent == 0 ? -1 : Environment.TickCount64 - lastPresent)} ms");
-            log($"V12: Active={bridge.IsActive}, Size={bridge.PixelSize}, DPI={bridge.LogicalDpi}");
+            log($"V13: Last present age: {(lastPresent == 0 ? -1 : Environment.TickCount64 - lastPresent)} ms");
+            log($"V13: Active={bridge.IsActive}, Size={bridge.PixelSize}, DPI={bridge.LogicalDpi}");
             log($"input counts: panel moves {panelMoves}, panel presses {panelPresses}, core moves {coreMoves}, core presses {corePresses}, keys {keyCount}, raw mouse {rawMouse}, raw fallback {rawFallback}");
         };
             memoryTimer.Start();
@@ -441,7 +443,7 @@ public sealed partial class MainPage : Page
                     return;
 
                 Info.Visibility = Visibility.Collapsed;
-                log("V12: Startup overlay hidden");
+                log("V13: Startup overlay hidden");
                 presentTimer.Stop();
             };
 
