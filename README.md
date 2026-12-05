@@ -38,3 +38,15 @@ A full Native AOT build takes roughly 10 to 20 minutes. The package ends up in `
 ## Licence
 
 `osu-aot/` is derived from ppy/osu and keeps its original licence (see `osu-aot/LICENCE`). osu! assets have their own licence terms, so check the upstream repository before redistributing builds.
+
+## Credits
+
+- **ppy / osu! Team** — Original osu! lazer and osu!framework development.
+- **mareczek1113** — Original Xbox UWP port and foundation of this project.
+- **ACTX Gaming (alan3games)** — Xbox UWP port reconstruction, maintenance, NativeAOT compatibility fixes, Direct3D 11 improvements, XAudio2 integration and Xbox input improvements.
+- **Veldrid contributors** — Graphics abstraction layer.
+- **Vortice.Windows contributors** — DirectX and XAudio2 bindings.
+
+This is an unofficial community project and is not affiliated with ppy or Microsoft.
+
+All original third-party copyright notices and licenses remain applicable.
