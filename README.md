@@ -32,8 +32,12 @@ A full Native AOT build takes roughly 10 to 20 minutes. The package ends up in `
 
 ## Known issues
 
-- USB mouse in pad mode: the console sends no mouse input while its own pointer is off, so hybrid pointer mode is used instead.
-- Possible double A press (pad handler plus system pointer press), unconfirmed.
+- Physical USB mouse input remains unresolved.
+- Cursor stability requires further hardware testing.
+- Audio mixer exceptions can interrupt gameplay.
+- Multiplayer room creation and joining remain unresolved.
+- Shader cache restoration has NativeAOT compatibility issues.
+- See the V15 known issues section for technical details.
 
 ## Licence
 
@@ -57,7 +61,7 @@ All original third-party copyright notices and licenses remain applicable.
 
 # 🎮 osu! Xbox — Development Progress
 
-![Version](https://img.shields.io/badge/Version-V14-ff66aa?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-V15-ff66aa?style=for-the-badge)
 ![Status](https://img.shields.io/badge/Status-Experimental-orange?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Xbox-Series_S%2FX-107C10?style=for-the-badge&logo=xbox)
 ![Architecture](https://img.shields.io/badge/Architecture-x64-blue?style=for-the-badge)
@@ -92,32 +96,49 @@ All original third-party copyright notices and licenses remain applicable.
 | V12 | Hybrid cursor and startup beatmap imports |
 | V13 | Live imports, JSON compatibility and USB mouse improvements |
 | V14 | Online catalogue and beatmap downloads fixed. NativeAOT JSON and HUD improvements. USB mouse and gameplay stability remain unresolved. |
+| V15 | HUD reflection fixes, pointer improvements and partial gameplay support. Audio mixer and multiplayer serialization issues identified. |
 
 ## 🧩 Feature Compatibility
 
 | Feature | Status |
 |:---|:---:|
-| Application startup | 🟢 Working |
+| Application startup | 🟡 Intermittent issues |
 | Direct3D 11 rendering | 🟢 Working |
-| XAudio2 audio | 🟢 Initialized |
+| XAudio2 initialization | 🟢 Working |
+| Music playback | 🟡 Partially working |
+| In-game sound effects | 🟡 Stability issues |
 | Xbox controller | 🟢 Working |
-| User authentication | 🟢 Working |
-| Online chat | 🟢 Working |
 | USB keyboard | 🟡 Testing |
-| USB mouse | 🔴 Broken |
-| USB mouse clicks | 🔴 Broken |
-| Cursor stability | 🔴 Unstable |
-| OSZ beatmap imports | 🟢 Working |
-| OSK skin imports | ⚪ Untested |
-| Live file imports | 🟢 Working |
-| Online beatmap catalogue | 🟢 Working |
+| USB mouse movement | 🔴 Broken |
+| USB mouse clicks | 🔴 Unresolved |
+| Cursor stability | 🟡 Testing |
+| Account authentication | 🟢 Working |
+| User profiles | 🟢 Working |
+| Online chat | 🟢 Working |
+| Global rankings | 🟢 Working |
+| Beatmap leaderboards | 🟡 JSON compatibility issues |
+| Beatmap catalogue | 🟢 Working |
 | Beatmap search | 🟢 Working |
 | Direct beatmap downloads | 🟢 Working |
-| Gameplay stability | 🔴 Crashing |
-| Black screen prevention | 🔴 Unresolved |
+| Manual OSZ imports | 🟢 Working |
+| Live OSZ imports | 🟢 Working |
+| OSK skin imports | ⚪ Unverified |
 | Game modifiers | 🟢 Working |
-| Multiplayer | 🟡 Connected / Gameplay untested |
+| Item store | 🟢 Reported working |
+| Solo gameplay | 🟡 Partially working |
+| Pause and retry | 🟢 Working |
+| Complete gameplay | ⚪ Pending verification |
+| Results screen | ⚪ Pending V15 verification |
+| Multiplayer connection | 🟢 Working |
+| Multiplayer room listing | 🟢 Working |
+| Multiplayer room creation | 🔴 Broken |
+| Joining multiplayer rooms | 🔴 Reported failure |
+| Multiplayer gameplay | ⚪ Unverified |
+| Real-time spectating | 🟡 Compatibility issues |
 | Official score submission | 🔴 Unavailable |
+| Shader compilation | 🟢 Working |
+| Shader cache restoration | 🔴 Broken |
+| Black screen prevention | 🔴 Unresolved |
 
 ## 🚀 Development Roadmap
 
@@ -128,11 +149,15 @@ All original third-party copyright notices and licenses remain applicable.
 - [x] Xbox controller integration
 - [x] Online authentication
 - [x] Online chat
+- [x] Online beatmap catalogue
+- [x] Direct beatmap downloads
+- [x] Manual and live OSZ imports
+- [x] Multiplayer server connection
+- [x] Multiplayer room listing
 - [ ] Stable USB mouse support
-- [ ] Stable live beatmap imports
-- [ ] Fully functional beatmap catalogue
+- [ ] Stable audio playback
 - [ ] Freeze-free gameplay
-- [ ] Multiplayer compatibility testing
+- [ ] Multiplayer room creation and joining
 - [ ] Performance optimization
 - [ ] First stable beta release
 
@@ -151,8 +176,7 @@ All original third-party copyright notices and licenses remain applicable.
 
 ## ⚠️ Experimental Software
 
-V13 introduces experimental fixes that require validation
-on physical Xbox hardware.
+V15 introduces gameplay and input improvements validated on physical Xbox hardware. Audio, USB mouse and multiplayer compatibility remain under development.
 
 This project is an unofficial port and is not affiliated
 with ppy or the official osu! development team.
@@ -172,89 +196,164 @@ Based in part on the original Xbox UWP port by **mareczek1113**.
 
 ---
 
-## 🚀 V14 — Online Services & Gameplay Improvements
+## 🚀 V15 — Gameplay, Input & Online Compatibility
 
-![Version](https://img.shields.io/badge/Version-V14-blue)
+![Version](https://img.shields.io/badge/Version-V15-blue)
 ![Status](https://img.shields.io/badge/Status-Experimental_Alpha-orange)
 ![Platform](https://img.shields.io/badge/Platform-Xbox_Series_X%7CS-107C10)
 
 > [!WARNING]
-> V14 is an experimental alpha build.
+> V15 is an experimental alpha build.
 > Not recommended for daily use or competitive gameplay.
 
 ### 🆕 Major Improvements
 
-- Fixed the online beatmap catalogue.
-- Enabled direct beatmap downloads.
-- Improved NativeAOT JSON compatibility.
-- Added an explicit JSON cursor converter.
-- Fixed several gameplay HUD transformations.
-- Improved fatal error diagnostics.
-- Preserved live OSZ imports.
+- Added NativeAOT reflection roots for gameplay HUD components.
+- Improved pointer input handling.
+- Added dedicated USB pointer mode.
+- Improved controller and mouse input separation.
+- Added detailed mouse button diagnostics.
+- Achieved partial solo gameplay on physical Xbox hardware.
+- Preserved online authentication and chat.
+- Preserved beatmap catalogue and downloads.
+- Preserved manual and live OSZ imports.
+- Verified multiplayer server connection and room listing.
+- Identified audio mixer and multiplayer compatibility issues.
 
 ### 📊 Compatibility Status
 
 | Feature | Status |
-|---|---|
+|:---|:---:|
+| Application startup | 🟡 Intermittent issues |
 | Direct3D 11 rendering | 🟢 Working |
 | XAudio2 initialization | 🟢 Working |
-| Account login | 🟢 Working |
-| Online chat | 🟢 Working |
+| Music playback | 🟡 Partially working |
+| In-game sound effects | 🟡 Stability issues |
+| Xbox controller | 🟢 Working |
+| USB keyboard | 🟡 Testing |
+| USB mouse movement | 🔴 Broken |
+| USB mouse clicks | 🔴 Unresolved |
+| Cursor stability | 🟡 Testing |
+| Account authentication | 🟢 Working |
 | User profiles | 🟢 Working |
-| Rankings | 🟢 Working |
+| Online chat | 🟢 Working |
+| Global rankings | 🟢 Working |
+| Beatmap leaderboards | 🟡 JSON compatibility issues |
 | Beatmap catalogue | 🟢 Working |
 | Beatmap search | 🟢 Working |
 | Direct beatmap downloads | 🟢 Working |
+| Manual OSZ imports | 🟢 Working |
 | Live OSZ imports | 🟢 Working |
-| Mod selection | 🟢 Working |
-| Xbox controller | 🟢 Working |
-| Results screen | 🟢 Working |
-| USB keyboard | 🟡 Partial |
 | OSK skin imports | ⚪ Unverified |
-| USB mouse movement | 🔴 Broken |
-| USB mouse clicks | 🔴 Broken |
-| Cursor stability | 🔴 Broken |
-| Complete gameplay | 🔴 Broken |
-| Black screen prevention | 🔴 Unresolved |
-| In-game audio | ⚪ Unverified |
+| Game modifiers | 🟢 Working |
+| Item store | 🟢 Reported working |
+| Solo gameplay | 🟡 Partially working |
+| Pause and retry | 🟢 Working |
+| Complete gameplay | ⚪ Pending verification |
+| Results screen | ⚪ Pending V15 verification |
+| Multiplayer connection | 🟢 Working |
+| Multiplayer room listing | 🟢 Working |
+| Multiplayer room creation | 🔴 Broken |
+| Joining multiplayer rooms | 🔴 Reported failure |
 | Multiplayer gameplay | ⚪ Unverified |
+| Real-time spectating | 🟡 Compatibility issues |
 | Official score submission | 🔴 Unavailable |
+| Shader compilation | 🟢 Working |
+| Shader cache restoration | 🔴 Broken |
+| Black screen prevention | 🔴 Unresolved |
 
 ### 🐛 Known Issues
 
-- USB mouse movement and clicks are not working correctly.
-- Cursor flickering and sudden position jumps.
-- Possible conflicts between absolute and relative input events.
-- Gameplay crashes caused by ArgonHealthDisplayBar.GlowColour.
-- Rendering stops after fatal host exceptions.
-- NativeAOT MessagePack compatibility issues.
-- SQLite metadata cache initialization errors.
+#### 🔊 Audio
 
-### 🎯 V15 Development Roadmap
+- `SampleChannelSDL.Mix()` can throw an `IndexOutOfRangeException`.
+- The exception terminates the XAudio2 audio worker.
+- Music and sound effects stop.
+- The gameplay clock may stop while the interface remains responsive.
+- Subsequent beatmaps can remain affected until restart.
 
+#### 🖱️ USB Mouse
+
+- Physical USB mouse movement remains broken.
+- USB mouse buttons require further investigation.
+- Raw pointer events are recorded, but their physical device origin is unverified.
+- Available pointer modes: `hybrid`, `usb`, `system` and `pad`.
+
+#### 🌐 Multiplayer
+
+- Server connection and room listing work.
+- Room creation fails with a MessagePack serialization exception.
+- Joining existing rooms has also been reported as failing.
+- SignalR and NativeAOT compatibility require further investigation.
+- Official server restrictions may also apply.
+
+**Reported exception:**
+
+`MessagePackWriter/Reader overload is not supported in MessagePackSerializer.NonGenerics.`
+
+#### 🎨 Graphics
+
+- Shader cache restoration fails when deserializing `Veldrid.SPIRV.SpirvReflection`.
+- Shader recompilation works as a fallback.
+- Intermittent startup black screens remain under investigation.
+
+#### 📡 Online API
+
+- Some beatmap leaderboard requests fail when deserializing `APIMod`, including Hidden (HD).
+- SQLite metadata cache initialization errors remain under investigation.
+- Official score submission is unavailable.
+
+### 🎯 V16 Development Roadmap
+
+- [ ] Fix audio mixer array bounds.
+- [ ] Prevent audio worker termination.
+- [ ] Implement audio recovery.
 - [ ] Restore physical USB mouse movement.
 - [ ] Restore USB mouse clicks.
-- [ ] Eliminate cursor flickering.
-- [ ] Prevent sudden cursor position jumps.
-- [ ] Fix gameplay HUD exceptions.
-- [ ] Prevent black screens and host crashes.
-- [ ] Investigate MessagePack compatibility.
-- [ ] Verify gameplay audio.
-- [ ] Complete a playable beatmap.
+- [ ] Improve cursor stability.
+- [ ] Resolve MessagePack NativeAOT compatibility.
+- [ ] Investigate multiplayer room creation and joining.
+- [ ] Investigate real-time spectating.
+- [ ] Fix APIMod JSON deserialization.
+- [ ] Restore shader cache compatibility.
+- [ ] Improve startup stability.
+- [ ] Add per-scene RAM monitoring.
+- [ ] Add FPS and frametime diagnostics.
+- [ ] Add gameplay freeze detection.
+- [ ] Improve audio and crash diagnostics.
+- [ ] Investigate SQLite initialization.
 - [ ] Preserve online downloads and manual OSZ imports.
 
-### 📈 V14 Hardware Testing
+### 📈 V15 Hardware Testing
 
-| Result | Tests |
-|---|---:|
-| 🟢 Passed | 7 |
-| 🔴 Failed | 3 |
-| ⚪ Not tested | 2 |
+| Component | Result |
+|:---|:---:|
+| Direct3D 11 | 🟢 Passed |
+| Audio initialization | 🟢 Passed |
+| Audio stability | 🔴 Failed |
+| Xbox controller | 🟢 Passed |
+| Physical USB mouse | 🔴 Failed |
+| Online authentication | 🟢 Passed |
+| Beatmap downloads | 🟢 Passed |
+| Live OSZ imports | 🟢 Passed |
+| Solo gameplay | 🟡 Partial |
+| Multiplayer room listing | 🟢 Passed |
+| Multiplayer room creation | 🔴 Failed |
+| Multiplayer room joining | 🔴 Reported failure |
 
-**70% of completed tests passed.**
+### 💾 Memory Diagnostics
 
-This percentage represents test results,
-not overall game stability.
+| Metric | Value |
+|:---|---:|
+| Initial recorded memory | 237 MB |
+| Peak recorded memory | 1,347 MB |
+| Memory limit | 5,120 MB |
+| Peak memory utilization | 26.3% |
+
+No out-of-memory condition was identified in the analyzed audio-related gameplay failure.
+
+> [!NOTE]
+> These results represent hardware testing observations, not an overall stability percentage.
 
 ---
 
@@ -262,4 +361,3 @@ not overall game stability.
   <b>Port by ACTX</b><br>
   Based in part on the original Xbox UWP port by mareczek1113.
 </p>
-
