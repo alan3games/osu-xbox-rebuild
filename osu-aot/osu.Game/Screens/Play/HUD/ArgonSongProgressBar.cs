@@ -1,4 +1,4 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
@@ -103,7 +103,11 @@ namespace osu.Game.Screens.Play.HUD
             base.LoadComplete();
 
             background.FadeTo(0.3f, 200, Easing.In);
+            #if XBOX
+            playfieldBar.AccentColour = mainColour;
+#else
             playfieldBar.TransformTo(nameof(playfieldBar.AccentColour), mainColour, 200, Easing.In);
+#endif
         }
 
         protected override bool OnMouseMove(MouseMoveEvent e)

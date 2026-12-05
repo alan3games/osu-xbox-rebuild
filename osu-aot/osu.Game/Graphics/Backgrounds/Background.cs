@@ -72,7 +72,13 @@ namespace osu.Game.Graphics.Backgrounds
         }
 
         private void transformBlurSigma(Vector2 newBlurSigma, double duration, Easing easing)
+            #if XBOX
+        {
+            blurSigma = newBlurSigma;
+        }
+#else
             => this.TransformTo(nameof(blurSigma), newBlurSigma, duration, easing);
+#endif
 
         private Vector2 blurSigmaBacking = Vector2.Zero;
         private Vector2 blurScale = Vector2.One;

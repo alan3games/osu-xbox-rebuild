@@ -33,7 +33,7 @@ public sealed partial class MainPage : Page
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V13 - Initializing";
+        Info.Text = "osu! Xbox V14 - Initializing";
 
         File.WriteAllText(statusPath, "page created\n");
         bridge.PadPointerEnabled = App.PointerMode != "system";
@@ -96,11 +96,13 @@ public sealed partial class MainPage : Page
             Windows.Devices.Input.MouseDevice.GetForCurrentView().MouseMoved += (_, e) =>
             {
                 rawMouse++;
-                if (rawLogs++ < 5) log($"raw mouse delta {e.MouseDelta.X},{e.MouseDelta.Y}");
+                if (++rawLogs <= 20 || rawLogs % 100 == 0)
+                    log($"V14 RAW: #{rawLogs}, DX={e.MouseDelta.X}, DY={e.MouseDelta.Y}, sensitivity={bridge.RawMouseSensitivity}");
                 if (App.PointerMode == "pad")
                     return;
 
-                if (Environment.TickCount64 - moveStamp < 100)
+                if (App.PointerMode != "hybrid" &&
+                    Environment.TickCount64 - moveStamp < 100)
                     return;
 
                 rawFallback++;
@@ -117,7 +119,8 @@ public sealed partial class MainPage : Page
         // still arrive, so in "hybrid" mode the raw deltas below drive the osu! cursor.
         if (App.PointerMode == "hybrid")
         {
-            try { coreWin.PointerCursor = null; } catch (Exception ex) { log("hide system pointer failed: " + ex.Message); }
+            try { coreWin.PointerCursor =
+                new CoreCursor(CoreCursorType.Arrow, 0); } catch (Exception ex) { log("hide system pointer failed: " + ex.Message); }
         }
         coreWin.PointerMoved += (_, e) =>
         {
@@ -426,8 +429,8 @@ public sealed partial class MainPage : Page
             long lastPresent = Interlocked.Read(
                 ref Veldrid.D3D11.UwpDiagnostics.LastPresentTick);
 
-            log($"V13: Last present age: {(lastPresent == 0 ? -1 : Environment.TickCount64 - lastPresent)} ms");
-            log($"V13: Active={bridge.IsActive}, Size={bridge.PixelSize}, DPI={bridge.LogicalDpi}");
+            log($"V14: Last present age: {(lastPresent == 0 ? -1 : Environment.TickCount64 - lastPresent)} ms");
+            log($"V14: Active={bridge.IsActive}, Size={bridge.PixelSize}, DPI={bridge.LogicalDpi}");
             log($"input counts: panel moves {panelMoves}, panel presses {panelPresses}, core moves {coreMoves}, core presses {corePresses}, keys {keyCount}, raw mouse {rawMouse}, raw fallback {rawFallback}");
         };
             memoryTimer.Start();
@@ -443,7 +446,7 @@ public sealed partial class MainPage : Page
                     return;
 
                 Info.Visibility = Visibility.Collapsed;
-                log("V13: Startup overlay hidden");
+                log("V14: Startup overlay hidden");
                 presentTimer.Stop();
             };
 
@@ -480,7 +483,8 @@ public sealed partial class MainPage : Page
                         CoreDispatcherPriority.Normal,
                         () =>
                         {
-                            Info.Text = "osu! Xbox V4 - Host error:\n"
+                            Info.Visibility = Visibility.Visible;
+                            Info.Text = "osu! Xbox V14 - Host error:\n"
                                 + e.ToString();
                         });
             }

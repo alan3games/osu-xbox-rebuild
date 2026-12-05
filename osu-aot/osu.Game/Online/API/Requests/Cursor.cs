@@ -11,6 +11,9 @@ namespace osu.Game.Online.API.Requests
     /// <summary>
     /// A collection of parameters which should be passed to the search endpoint to fetch the next page.
     /// </summary>
+#if XBOX
+    [JsonConverter(typeof(XboxCursorConverter))]
+#endif
     public class Cursor
     {
         [JsonConstructor]
@@ -19,7 +22,11 @@ namespace osu.Game.Online.API.Requests
         }
 
         [UsedImplicitly]
+#if XBOX
+        [JsonIgnore]
+#else
         [JsonExtensionData]
+#endif
         public IDictionary<string, JToken> Properties { get; set; } = new Dictionary<string, JToken>();
     }
 }

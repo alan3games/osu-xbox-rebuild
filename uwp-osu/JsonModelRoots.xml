@@ -106,6 +106,7 @@
     <type fullname="osu.Game.Online.API.Requests.Responses.PutBeatmapSetResponse" preserve="all" />
     <type fullname="osu.Game.Online.API.Requests.Responses.SoloScoreInfo" preserve="all" />
     <type fullname="osu.Game.Online.API.Requests.Cursor" preserve="all" />
+    <type fullname="osu.Game.Online.API.Requests.XboxCursorConverter" preserve="all" />
     <type fullname="osu.Game.Online.API.Requests.ResponseWithCursor" preserve="all" />
     <type fullname="osu.Game.Online.API.Requests.SearchBeatmapSetsResponse" preserve="all" />
     <type fullname="osu.Game.Online.API.Requests.SearchUsersResponse" preserve="all" />
