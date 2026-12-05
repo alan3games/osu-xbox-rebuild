@@ -161,7 +161,6 @@ with ppy or the official osu! development team.
 Based in part on the original Xbox UWP port by **mareczek1113**.
 
 
-**One build closer to stability.**
 
 </div>
 
