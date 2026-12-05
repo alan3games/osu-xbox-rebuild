@@ -33,7 +33,7 @@ public sealed partial class MainPage : Page
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V11 - Initializing";
+        Info.Text = "osu! Xbox V12 - Initializing";
 
         File.WriteAllText(statusPath, "page created\n");
         bridge.PadPointerEnabled = App.PointerMode != "system";
@@ -74,6 +74,8 @@ public sealed partial class MainPage : Page
         {
             var p = e.GetCurrentPoint(Panel).Position;
             panelMoves++;
+            if (App.PointerMode == "hybrid")
+                return;
             panelStamp = Environment.TickCount64;
             moveStamp = panelStamp;
             rawX = p.X;
@@ -99,11 +101,11 @@ public sealed partial class MainPage : Page
                     Environment.TickCount64 - moveStamp < 500)
                     return;
 
-                float scale = DisplayInformation.GetForCurrentView().LogicalDpi / 96f;
-                rawX = Math.Clamp(rawX + e.MouseDelta.X * bridge.RawMouseSensitivity / scale, 0, Panel.ActualWidth);
-                rawY = Math.Clamp(rawY + e.MouseDelta.Y * bridge.RawMouseSensitivity / scale, 0, Panel.ActualHeight);
                 rawFallback++;
-                bridge.PostPointerMove((float)rawX, (float)rawY);
+
+                bridge.MovePointerRelative(
+                    e.MouseDelta.X * bridge.RawMouseSensitivity,
+                    e.MouseDelta.Y * bridge.RawMouseSensitivity);
             };
         }
         catch (Exception ex) { log("raw mouse unavailable: " + ex.Message); }
@@ -118,6 +120,8 @@ public sealed partial class MainPage : Page
         coreWin.PointerMoved += (_, e) =>
         {
             coreMoves++;
+            if (App.PointerMode == "hybrid")
+                return;
             moveStamp = Environment.TickCount64;
             rawX = e.CurrentPoint.Position.X;
             rawY = e.CurrentPoint.Position.Y;
@@ -130,12 +134,14 @@ public sealed partial class MainPage : Page
             corePresses++;
             var pt = e.CurrentPoint;
             logPress("core", pt.PointerDevice.PointerDeviceType.ToString(), pt.Properties.PointerUpdateKind);
-            if (Environment.TickCount64 - panelStamp < 500) return;
+            if (App.PointerMode != "hybrid" &&
+                Environment.TickCount64 - panelStamp < 500) return;
             postButton(pt.Position, pt.Properties.PointerUpdateKind, true);
         };
         coreWin.PointerReleased += (_, e) =>
         {
-            if (Environment.TickCount64 - panelStamp < 500) return;
+            if (App.PointerMode != "hybrid" &&
+                Environment.TickCount64 - panelStamp < 500) return;
             var pt = e.CurrentPoint;
             postButton(pt.Position, pt.Properties.PointerUpdateKind, false);
         };
@@ -418,8 +424,8 @@ public sealed partial class MainPage : Page
             long lastPresent = Interlocked.Read(
                 ref Veldrid.D3D11.UwpDiagnostics.LastPresentTick);
 
-            log($"V11: Last present age: {(lastPresent == 0 ? -1 : Environment.TickCount64 - lastPresent)} ms");
-            log($"V11: Active={bridge.IsActive}, Size={bridge.PixelSize}, DPI={bridge.LogicalDpi}");
+            log($"V12: Last present age: {(lastPresent == 0 ? -1 : Environment.TickCount64 - lastPresent)} ms");
+            log($"V12: Active={bridge.IsActive}, Size={bridge.PixelSize}, DPI={bridge.LogicalDpi}");
             log($"input counts: panel moves {panelMoves}, panel presses {panelPresses}, core moves {coreMoves}, core presses {corePresses}, keys {keyCount}, raw mouse {rawMouse}, raw fallback {rawFallback}");
         };
             memoryTimer.Start();
@@ -435,7 +441,7 @@ public sealed partial class MainPage : Page
                     return;
 
                 Info.Visibility = Visibility.Collapsed;
-                log("V11: Startup overlay hidden");
+                log("V12: Startup overlay hidden");
                 presentTimer.Stop();
             };
 

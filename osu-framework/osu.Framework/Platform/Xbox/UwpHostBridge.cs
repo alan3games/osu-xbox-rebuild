@@ -1,4 +1,4 @@
-#if XBOX
+﻿#if XBOX
 
 using System;
 using System.Drawing;
@@ -12,6 +12,36 @@ namespace osu.Framework.Platform.Xbox
         private Size pixelSize = new Size(1280, 720);
         private float logicalDpi = 96f;
         private char pendingHighSurrogate;
+
+        private readonly object pointerLock = new object();
+        private float pointerX, pointerY;
+        private bool pointerReady;
+
+        public void MovePointerRelative(float dx, float dy)
+        {
+            lock (pointerLock)
+            {
+                var size = PixelSize;
+                float scale = LogicalDpi / 96f;
+
+                if (!pointerReady)
+                {
+                    pointerX = size.Width / 2f;
+                    pointerY = size.Height / 2f;
+                    pointerReady = true;
+                }
+
+                pointerX = Math.Clamp(pointerX + dx,
+                    0f, Math.Max(0, size.Width - 1));
+
+                pointerY = Math.Clamp(pointerY + dy,
+                    0f, Math.Max(0, size.Height - 1));
+
+                PointerMoved?.Invoke(
+                    pointerX / scale,
+                    pointerY / scale);
+            }
+        }
 
         public IntPtr SwapChainPanelPointer { get; set; }
 

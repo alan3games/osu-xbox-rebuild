@@ -1,4 +1,4 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using System.IO;
@@ -76,6 +76,15 @@ namespace osu.Game.Database
         /// </summary>
         public virtual void DeleteFile()
         {
+#if XBOX
+            string? directory = System.IO.Path.GetDirectoryName(Path);
+
+            if (string.Equals(
+                System.IO.Path.GetFileName(directory),
+                "Import",
+                System.StringComparison.OrdinalIgnoreCase))
+                return;
+#endif
             if (File.Exists(Path))
                 File.Delete(Path);
         }

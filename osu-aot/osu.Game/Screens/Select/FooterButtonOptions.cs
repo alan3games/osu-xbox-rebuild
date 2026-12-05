@@ -58,7 +58,8 @@ namespace osu.Game.Screens.Select
 
         private void beatmapChanged()
         {
-            this.HidePopover();
+            if (this.FindClosestParent<PopoverContainer>()?.CurrentTarget == this)
+                this.HidePopover();
             Enabled.Value = !workingBeatmap.IsDefault;
             if (!workingBeatmap.IsDefault)
                 beatmap = realm.Run(r => r.Find<BeatmapInfo>(workingBeatmap.Value.BeatmapInfo.ID)!.ToLive(realm));

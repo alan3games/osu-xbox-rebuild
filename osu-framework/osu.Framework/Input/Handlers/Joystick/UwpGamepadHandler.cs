@@ -202,25 +202,9 @@ namespace osu.Framework.Input.Handlers.Joystick
 
             if (dx != 0 || dy != 0)
             {
-                position.X = Math.Clamp(
-                    position.X + dx * speed * dt,
-                    0, Math.Max(0, size.Width - 1));
-
-                position.Y = Math.Clamp(
-                    position.Y + dy * speed * dt,
-                    0, Math.Max(0, size.Height - 1));
-
-                PendingInputs.Enqueue(
-                    new MousePositionAbsoluteInput
-                    {
-                        Position = position
-                    });
-
-                float scale = bridge.LogicalDpi / 96f;
-
-                bridge.NotifyPadPointerMoved(
-                    position.X / scale,
-                    position.Y / scale);
+                bridge.MovePointerRelative(
+                    dx * speed * dt,
+                    dy * speed * dt);
             }
 
             mouseButton(
