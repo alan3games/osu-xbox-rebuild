@@ -38,7 +38,14 @@ namespace osu.Game.Overlays.Settings.Sections
 
             foreach (var handler in host.AvailableInputHandlers)
             {
+                #if XBOX
+                var handlerSection =
+                    handler is osu.Framework.Input.Handlers.Mouse.UwpMouseHandler xboxMouse
+                        ? new XboxMouseSettings(xboxMouse)
+                        : game.CreateSettingsSubsectionFor(handler);
+#else
                 var handlerSection = game.CreateSettingsSubsectionFor(handler);
+#endif
 
                 if (handlerSection != null)
                     Add(handlerSection);

@@ -242,7 +242,7 @@ namespace osu.Game.Overlays.Volume
                 }
             };
 
-            Bindable.BindValueChanged(volume => { this.TransformTo(nameof(DisplayVolume), volume.NewValue, 400, Easing.OutQuint); }, true);
+            Bindable.BindValueChanged(volume => { DisplayVolume = volume.NewValue; }, true);
 
             bgProgress.Progress = 0.75f;
         }

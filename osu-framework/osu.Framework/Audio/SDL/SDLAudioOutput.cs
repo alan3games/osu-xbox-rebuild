@@ -1,94 +1,258 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE file in the repository root for full licence text.
+﻿// Xbox UWP audio backend.
+// Retains the existing software mixer interface.
 
 #if XBOX
 using System;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using osu.Framework.Logging;
-using SDL;
-using static SDL.SDL3;
+using Vortice.XAudio2;
+using Vortice.Multimedia;
 
 namespace osu.Framework.Audio.SDL
 {
-    /// <summary>
-    /// Owns the single SDL3 audio output stream. Its callback pulls audio from every registered <see cref="SDLAudioMixer"/>,
-    /// sums it, clips it and hands it to the device. Replaces BASS' device + global mixer.
-    /// </summary>
     internal static unsafe class SDLAudioOutput
     {
         public const int OUTPUT_RATE = 48000;
         public const int CHANNELS = 2;
 
-        private const int bytes_per_frame = sizeof(float) * CHANNELS;
-        private const int max_frames_per_callback = 8192;
+        private const int frames_per_buffer = 480;
+        private const int buffer_count = 3;
+        private const int buffer_bytes =
+            frames_per_buffer * CHANNELS * sizeof(float);
 
         private static readonly object gate = new object();
-        private static readonly float[] mix_buffer = new float[max_frames_per_callback * CHANNELS];
 
-        private static SDL_AudioStream* stream;
-        private static volatile SDLAudioMixer[] mixers = Array.Empty<SDLAudioMixer>();
+        private static volatile SDLAudioMixer[] mixers =
+            Array.Empty<SDLAudioMixer>();
+
+        private static IXAudio2 engine;
+        private static IXAudio2MasteringVoice mastering;
+        private static IXAudio2SourceVoice source;
+
+        private static readonly IntPtr[] buffers =
+            new IntPtr[buffer_count];
+
+        private static Thread worker;
+        private static volatile bool running;
+        private static volatile bool initialised;
 
         private static long framesRendered;
         private static int peakBits;
 
-        public static bool IsInitialised => stream != null;
+        public static bool IsInitialised => initialised;
 
-        /// <summary>Frames the device requests per period (the output buffer size).</summary>
-        public static int DeviceBufferFrames { get; private set; }
+        public static int DeviceBufferFrames =>
+            frames_per_buffer;
 
-        /// <summary>Total frames handed to the device since initialisation.</summary>
-        public static long FramesRendered => Interlocked.Read(ref framesRendered);
+        public static long FramesRendered =>
+            Interlocked.Read(ref framesRendered);
 
-        /// <summary>Returns and resets the highest absolute sample level (post-clip) rendered since the last call.</summary>
-        public static float TakePeak() => BitConverter.Int32BitsToSingle(Interlocked.Exchange(ref peakBits, 0));
+        public static float TakePeak() =>
+            BitConverter.Int32BitsToSingle(
+                Interlocked.Exchange(ref peakBits, 0));
+
+        [DllImport("xaudio2_9.dll",
+            ExactSpelling = true)]
+        private static extern int XAudio2Create(
+            out IntPtr engine,
+            uint flags,
+            uint processor);
+
+
 
         public static bool Init()
         {
             lock (gate)
             {
-                if (stream != null)
+                if (initialised)
                     return true;
 
-                if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO))
+                if (engine != null || worker != null)
+                    cleanup();
+
+                try
                 {
-                    Logger.Log($"SDL audio failed to initialise: {SDL_GetError()}", LoggingTarget.Runtime, LogLevel.Error);
+                    int hr = XAudio2Create(
+                        out IntPtr native,
+                        0,
+                        0xFFFFFFFF);
+
+                    if (hr < 0 || native == IntPtr.Zero)
+                        throw new InvalidOperationException(
+                            $"XAudio2Create: 0x{hr:X8}");
+
+                    engine = new IXAudio2(native);
+
+                    mastering = engine.CreateMasteringVoice(
+                        CHANNELS, OUTPUT_RATE);
+
+                    var format = WaveFormat.CreateIeeeFloatWaveFormat(OUTPUT_RATE, CHANNELS);
+
+                    source = engine.CreateSourceVoice(
+                        format,
+                        VoiceFlags.None,
+                        1.0f,
+                        false
+                    );
+
+                    for (int i = 0; i < buffer_count; i++)
+                    {
+                        buffers[i] =
+                            Marshal.AllocHGlobal(buffer_bytes);
+                    }
+
+                    Interlocked.Exchange(ref framesRendered, 0);
+                    Interlocked.Exchange(ref peakBits, 0);
+
+                    source.Start();
+
+                    running = true;
+                    initialised = true;
+
+                    worker = new Thread(audioLoop)
+                    {
+                        IsBackground = true,
+                        Name = "Xbox XAudio2 output"
+                    };
+
+                    worker.Start();
+
+                    Logger.Log(
+                        "V11: XAudio2 initialized, 48000 Hz, stereo, Float32");
+
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    Logger.Log(
+                        $"V11: XAudio2 initialization failed: {e}",
+                        LoggingTarget.Runtime,
+                        LogLevel.Error);
+
+                    cleanup();
                     return false;
                 }
+            }
+        }
 
-                var spec = new SDL_AudioSpec { format = SDL_AudioFormat.SDL_AUDIO_F32LE, channels = CHANNELS, freq = OUTPUT_RATE };
-                stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, (delegate* unmanaged[Cdecl]<nint, SDL_AudioStream*, int, int, void>)&callback, 0);
+        private static void audioLoop()
+        {
+            int next = 0;
 
-                if (stream == null)
+            try
+            {
+                while (running)
                 {
-                    Logger.Log($"SDL audio failed to open an output device: {SDL_GetError()}", LoggingTarget.Runtime, LogLevel.Error);
-                    SDL_QuitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO);
-                    return false;
+                    if (source.StateNoSamplesPlayed.BuffersQueued
+                        >= buffer_count)
+                    {
+                        Thread.Sleep(1);
+                        continue;
+                    }
+
+                    var samples = new Span<float>(
+                        buffers[next].ToPointer(),
+                        frames_per_buffer * CHANNELS);
+
+                    samples.Clear();
+
+                    var current = mixers;
+
+                    foreach (var mixer in current)
+                        mixer.Render(samples, frames_per_buffer);
+
+                    float peak = 0;
+
+                    for (int i = 0; i < samples.Length; i++)
+                    {
+                        float value = samples[i];
+
+                        if (!float.IsFinite(value))
+                            value = 0;
+
+                        value = Math.Clamp(value, -1f, 1f);
+
+                        samples[i] = value;
+                        peak = Math.Max(peak, Math.Abs(value));
+                    }
+
+                    int oldPeak;
+                    int newPeak = BitConverter.SingleToInt32Bits(peak);
+
+                    do
+                    {
+                        oldPeak = Volatile.Read(ref peakBits);
+
+                        if (newPeak <= oldPeak)
+                            break;
+                    }
+                    while (Interlocked.CompareExchange(
+                        ref peakBits, newPeak, oldPeak) != oldPeak);
+
+                    using var buffer = new AudioBuffer(
+                        buffers[next],
+                        buffer_bytes,
+                        BufferFlags.None);
+
+                    source.SubmitSourceBuffer(buffer);
+
+                    Interlocked.Add(
+                        ref framesRendered, frames_per_buffer);
+
+                    next = (next + 1) % buffer_count;
                 }
+            }
+            catch (Exception e)
+            {
+                running = false;
+                initialised = false;
 
-                SDL_AudioSpec deviceSpec;
-                int frames;
-                SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(stream), &deviceSpec, &frames);
-                DeviceBufferFrames = frames;
-
-                SDL_ResumeAudioStreamDevice(stream);
-
-                Logger.Log($"SDL audio initialised (driver {SDL_GetCurrentAudioDriver()}, {deviceSpec.freq} Hz, device buffer {frames} frames = {1000.0 * frames / deviceSpec.freq:F1} ms)");
-                return true;
+                Logger.Log(
+                    $"V11: XAudio2 worker failed: {e}",
+                    LoggingTarget.Runtime,
+                    LogLevel.Error);
             }
         }
 
         public static void Shutdown()
         {
             lock (gate)
-            {
-                if (stream == null)
-                    return;
+                cleanup();
+        }
 
-                SDL_DestroyAudioStream(stream);
-                stream = null;
-                SDL_QuitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO);
+        private static void cleanup()
+        {
+            running = false;
+            initialised = false;
+
+            if (worker != null && worker.IsAlive)
+                worker.Join();
+            worker = null;
+
+            if (source != null)
+            {
+                source.Stop();
+                source.DestroyVoice();
+                source = null;
+            }
+
+            if (mastering != null)
+            {
+                mastering.DestroyVoice();
+                mastering = null;
+            }
+
+            engine?.Dispose();
+            engine = null;
+
+            for (int i = 0; i < buffers.Length; i++)
+            {
+                if (buffers[i] == IntPtr.Zero)
+                    continue;
+
+                Marshal.FreeHGlobal(buffers[i]);
+                buffers[i] = IntPtr.Zero;
             }
         }
 
@@ -97,7 +261,9 @@ namespace osu.Framework.Audio.SDL
             lock (gate)
             {
                 var next = new SDLAudioMixer[mixers.Length + 1];
+
                 Array.Copy(mixers, next, mixers.Length);
+
                 next[^1] = mixer;
                 mixers = next;
             }
@@ -108,50 +274,6 @@ namespace osu.Framework.Audio.SDL
             lock (gate)
                 mixers = Array.FindAll(mixers, m => m != mixer);
         }
-
-        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-        private static void callback(nint userdata, SDL_AudioStream* s, int additional, int total)
-        {
-            // Exceptions must never propagate into native code.
-            try
-            {
-                int frames = Math.Min(additional / bytes_per_frame, max_frames_per_callback);
-                if (frames <= 0)
-                    return;
-
-                Span<float> buffer = mix_buffer.AsSpan(0, frames * CHANNELS);
-                buffer.Clear();
-
-                var current = mixers;
-                for (int i = 0; i < current.Length; i++)
-                    current[i].Render(buffer, frames);
-
-                float peak = 0;
-
-                for (int i = 0; i < buffer.Length; i++)
-                {
-                    float v = buffer[i];
-                    if (v > 1f) v = 1f;
-                    else if (v < -1f) v = -1f;
-                    buffer[i] = v;
-
-                    float a = Math.Abs(v);
-                    if (a > peak) peak = a;
-                }
-
-                if (peak > BitConverter.Int32BitsToSingle(Volatile.Read(ref peakBits)))
-                    Volatile.Write(ref peakBits, BitConverter.SingleToInt32Bits(peak));
-
-                fixed (float* p = mix_buffer)
-                    SDL_PutAudioStreamData(s, (IntPtr)p, frames * bytes_per_frame);
-
-                Interlocked.Add(ref framesRendered, frames);
-            }
-            catch
-            {
-            }
-        }
     }
 }
-
 #endif

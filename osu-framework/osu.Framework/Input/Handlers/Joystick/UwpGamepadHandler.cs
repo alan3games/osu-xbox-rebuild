@@ -1,4 +1,4 @@
-#if XBOX
+﻿#if XBOX
 
 using System;
 using System.Collections.Generic;
@@ -95,7 +95,7 @@ namespace osu.Framework.Input.Handlers.Joystick
         public override string Description => "Xbox Gamepad";
 
         public override bool IsActive
-            => Enabled.Value && connected;
+            => Enabled.Value;
 
         public override bool Initialize(GameHost host)
             => base.Initialize(host);

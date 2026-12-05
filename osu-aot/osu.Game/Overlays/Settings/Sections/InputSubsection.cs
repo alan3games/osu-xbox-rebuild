@@ -1,4 +1,4 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
@@ -57,7 +57,14 @@ namespace osu.Game.Overlays.Settings.Sections
         {
             // set negative bottom margin to not have too much vertical gap between disabled input subsections.
             bool negativeBottomMargin = !handlerEnabled.Value || FlowContent.Count == 0;
+            #if XBOX
+            header.Margin = new MarginPadding
+            {
+                Bottom = negativeBottomMargin ? -VERTICAL_PADDING : 0
+            };
+#else
             header.TransformTo(nameof(Margin), new MarginPadding { Bottom = negativeBottomMargin ? -VERTICAL_PADDING : 0 }, 300, Easing.OutQuint);
+#endif
 
             // Avoid crashes from toggling `AutoSizeAxes` while active `AutoSizeDuration` transforms are still running.
             // This is probably a framework bug.

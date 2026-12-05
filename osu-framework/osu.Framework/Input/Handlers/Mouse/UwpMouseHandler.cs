@@ -1,4 +1,4 @@
-#if XBOX
+﻿#if XBOX
 
 using System.Collections.Generic;
 using osu.Framework.Bindables;
@@ -19,10 +19,20 @@ namespace osu.Framework.Input.Handlers.Mouse
         public BindableFloat MouseSpeed { get; }
             = new BindableFloat(1f)
             {
-                MinValue = 0.1f,
-                MaxValue = 5f,
-                Precision = 0.05f
+                MinValue = 0.01f,
+                MaxValue = 10f,
+                Precision = 0.001f
             };
+
+        public BindableInt MouseDpi { get; }
+            = new BindableInt(800)
+            {
+                MinValue = 1,
+                MaxValue = 12000
+            };
+
+        public BindableBool AutoDetectDpi { get; }
+            = new BindableBool(false);
 
         public UwpMouseHandler(UwpHostBridge bridge)
         {
@@ -147,6 +157,8 @@ namespace osu.Framework.Input.Handlers.Mouse
         public override void Reset()
         {
             MouseSpeed.SetDefault();
+            MouseDpi.SetDefault();
+            AutoDetectDpi.SetDefault();
             base.Reset();
         }
 

@@ -305,6 +305,17 @@ framebuffer = new D3D11Framebuffer(gd.Device, ref desc)
                     using (var swapChain1 = dxgiFactory.CreateSwapChainForComposition(gd.Device, swapChainDescription)) DxgiSwapChain = swapChain1.QueryInterface<IDXGISwapChain2>();
                 }
 
+                using (var compositionSwapchain = DxgiSwapChain.QueryInterface<IDXGISwapChain2>())
+                {
+                    float inverseScale = 96f / Math.Max(96f, uwpSource.LogicalDpi);
+
+                    var matrix = System.Numerics.Matrix3x2.CreateScale(inverseScale);
+
+                    compositionSwapchain.MatrixTransform = matrix;
+
+                    UwpDiagnostics.Write($"V11: Composition scale={inverseScale}, DPI={uwpSource.LogicalDpi}");
+                }
+
                 UwpDiagnostics.Dispatch(() =>
                 {
                     UwpDiagnostics.Write("Attaching UWP swapchain");

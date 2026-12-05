@@ -1,4 +1,4 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
@@ -196,7 +196,7 @@ namespace osu.Game.Seasonal
                             lazerLogo.ScaleTo(new Vector2(0.2f + (i + 1) / 8f * 0.3f), beat_length * 1, Easing.OutQuint);
                             triangles.ScaleTo(new Vector2(0.2f + (i + 1) / 8f * 0.3f), beat_length * 1, Easing.OutQuint);
                             lazerLogo.FadeTo((i + 1) * 0.06f);
-                            lazerLogo.TransformTo(nameof(LazerLogo.Progress), (i + 1) / 10f);
+                            lazerLogo.Progress = (i + 1) / 10f;
                         }
                     }
 

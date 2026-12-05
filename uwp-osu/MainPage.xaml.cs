@@ -33,7 +33,7 @@ public sealed partial class MainPage : Page
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V3 - Initializing";
+        Info.Text = "osu! Xbox V11 - Initializing";
 
         File.WriteAllText(statusPath, "page created\n");
         bridge.PadPointerEnabled = App.PointerMode != "system";
@@ -95,7 +95,9 @@ public sealed partial class MainPage : Page
             {
                 rawMouse++;
                 if (rawLogs++ < 5) log($"raw mouse delta {e.MouseDelta.X},{e.MouseDelta.Y}");
-                if (Environment.TickCount64 - moveStamp < 500) return;
+                if (App.PointerMode != "hybrid" &&
+                    Environment.TickCount64 - moveStamp < 500)
+                    return;
 
                 float scale = DisplayInformation.GetForCurrentView().LogicalDpi / 96f;
                 rawX = Math.Clamp(rawX + e.MouseDelta.X * bridge.RawMouseSensitivity / scale, 0, Panel.ActualWidth);
@@ -412,9 +414,32 @@ public sealed partial class MainPage : Page
             memoryTimer.Tick += (_, _) =>
         {
             logMemory("tick");
+
+            long lastPresent = Interlocked.Read(
+                ref Veldrid.D3D11.UwpDiagnostics.LastPresentTick);
+
+            log($"V11: Last present age: {(lastPresent == 0 ? -1 : Environment.TickCount64 - lastPresent)} ms");
+            log($"V11: Active={bridge.IsActive}, Size={bridge.PixelSize}, DPI={bridge.LogicalDpi}");
             log($"input counts: panel moves {panelMoves}, panel presses {panelPresses}, core moves {coreMoves}, core presses {corePresses}, keys {keyCount}, raw mouse {rawMouse}, raw fallback {rawFallback}");
         };
             memoryTimer.Start();
+
+            var presentTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(250)
+            };
+
+            presentTimer.Tick += (_, _) =>
+            {
+                if (Interlocked.Read(ref Veldrid.D3D11.UwpDiagnostics.LastPresentTick) == 0)
+                    return;
+
+                Info.Visibility = Visibility.Collapsed;
+                log("V11: Startup overlay hidden");
+                presentTimer.Stop();
+            };
+
+            presentTimer.Start();
         }
         catch (Exception e)
         {

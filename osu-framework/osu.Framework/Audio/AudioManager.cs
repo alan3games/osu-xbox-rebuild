@@ -1,4 +1,4 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 #nullable disable
@@ -152,7 +152,7 @@ namespace osu.Framework.Audio
         internal readonly IBindable<int?> GlobalMixerHandle = new Bindable<int?>();
 
 #if XBOX
-        public override bool IsLoaded => base.IsLoaded && SDLAudioOutput.IsInitialised;
+        public override bool IsLoaded => base.IsLoaded;
 #else
         public override bool IsLoaded => base.IsLoaded &&
                                          // bass default device is a null device (-1), not the actual system default.
@@ -620,7 +620,7 @@ namespace osu.Framework.Audio
 #endif
 
 #if XBOX
-        public override string ToString() => $@"{GetType().ReadableName()} (SDL3 audio)";
+        public override string ToString() => $@"{GetType().ReadableName()} (Xbox XAudio2 audio)";
 #else
         public override string ToString()
         {

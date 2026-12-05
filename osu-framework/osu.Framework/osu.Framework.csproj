@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup Label="Project">
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Library</OutputType>
@@ -64,6 +64,7 @@
     <!-- Pure-managed decoders for the SDL3 audio backend (replace BASS decoding). -->
     <PackageReference Include="NVorbis" Version="0.10.5" />
     <PackageReference Include="NLayer" Version="3.0.0" />
+    <PackageReference Include="Vortice.XAudio2" Version="2.4.2" />
   </ItemGroup>
   <ItemGroup Condition="'$(XboxPort)' == 'true'">
     <Compile Remove="Testing\**" />
