@@ -65,7 +65,6 @@ All original third-party copyright notices and licenses remain applicable.
 ![DirectX](https://img.shields.io/badge/Graphics-Direct3D_11-purple?style=flat-square)
 ![Audio](https://img.shields.io/badge/Audio-XAudio2-blue?style=flat-square)
 ![NativeAOT](https://img.shields.io/badge/Compiler-NativeAOT-512BD4?style=flat-square)
-![Termux](https://img.shields.io/badge/Developed_with-Termux-black?style=flat-square)
 
 ### Bringing osu! lazer to Xbox
 
