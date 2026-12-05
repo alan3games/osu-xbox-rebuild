@@ -91,6 +91,7 @@ All original third-party copyright notices and licenses remain applicable.
 | V11 | Functional XAudio2 audio, controller and online login |
 | V12 | Hybrid cursor and startup beatmap imports |
 | V13 | Live imports, JSON compatibility and USB mouse improvements |
+| V14 | Online catalogue and beatmap downloads fixed. NativeAOT JSON and HUD improvements. USB mouse and gameplay stability remain unresolved. |
 
 ## 🧩 Feature Compatibility
 
