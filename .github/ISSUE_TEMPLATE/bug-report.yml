@@ -1,0 +1,99 @@
+name: Bug Report
+description: Report an issue with osu! Xbox
+title: "[BUG]: "
+labels: ["bug"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve osu! Xbox.
+        Please provide as much information as possible.
+
+  - type: input
+    id: version
+    attributes:
+      label: Build version
+      placeholder: "V15 / 1.0.15.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: console
+    attributes:
+      label: Xbox console
+      options:
+        - Xbox Series S
+        - Xbox Series X
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Issue category
+      options:
+        - Startup / Black screen
+        - Crash / Freeze
+        - USB mouse
+        - Keyboard
+        - Controller
+        - Graphics
+        - Audio
+        - Performance / RAM
+        - Beatmap downloads
+        - Beatmap imports
+        - Online services
+        - Item store
+        - Multiplayer
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug description
+      description: Explain what happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open osu! Xbox
+        2. Select a beatmap
+        3. Start playing
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic logs
+      description: |
+        Attach relevant logs or a ZIP file.
+        Remove passwords, tokens and personal information.
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or videos
+
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I checked existing issues for duplicates.
+          required: true
+        - label: I removed sensitive information from my attachments.
+          required: true
