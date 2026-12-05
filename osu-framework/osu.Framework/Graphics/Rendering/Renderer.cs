@@ -1301,7 +1301,6 @@ namespace osu.Framework.Graphics.Rendering
                 if (field.FieldType == typeof(UniformVector2))
                     checkAlignment(field, offset, 8);
 
-#if XBOX
                 if (field.FieldType == typeof(UniformBool))
                     offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformBool>();
                 else if (field.FieldType == typeof(UniformFloat))
@@ -1326,9 +1325,6 @@ namespace osu.Framework.Graphics.Rendering
                     offset += System.Runtime.CompilerServices.Unsafe.SizeOf<UniformVector4>();
                 else
                     throw new NotSupportedException("Unsupported uniform type");
-#else
-                offset += Marshal.SizeOf(field.FieldType);
-#endif
             }
 
             Type? finalPadding = suggestPadding(offset, 16);
