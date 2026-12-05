@@ -57,7 +57,7 @@ All original third-party copyright notices and licenses remain applicable.
 
 # 🎮 osu! Xbox — Development Progress
 
-![Version](https://img.shields.io/badge/Version-V13-ff66aa?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-V14-ff66aa?style=for-the-badge)
 ![Status](https://img.shields.io/badge/Status-Experimental-orange?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Xbox-Series_S%2FX-107C10?style=for-the-badge&logo=xbox)
 ![Architecture](https://img.shields.io/badge/Architecture-x64-blue?style=for-the-badge)
@@ -163,4 +163,98 @@ Based in part on the original Xbox UWP port by **mareczek1113**.
 **One build closer to stability.**
 
 </div>
+
+
+---
+
+## 🚀 V14 — Online Services & Gameplay Improvements
+
+![Version](https://img.shields.io/badge/Version-V14-blue)
+![Status](https://img.shields.io/badge/Status-Experimental_Alpha-orange)
+![Platform](https://img.shields.io/badge/Platform-Xbox_Series_X%7CS-107C10)
+
+> [!WARNING]
+> V14 is an experimental alpha build.
+> Not recommended for daily use or competitive gameplay.
+
+### 🆕 Major Improvements
+
+- Fixed the online beatmap catalogue.
+- Enabled direct beatmap downloads.
+- Improved NativeAOT JSON compatibility.
+- Added an explicit JSON cursor converter.
+- Fixed several gameplay HUD transformations.
+- Improved fatal error diagnostics.
+- Preserved live OSZ imports.
+
+### 📊 Compatibility Status
+
+| Feature | Status |
+|---|---|
+| Direct3D 11 rendering | 🟢 Working |
+| XAudio2 initialization | 🟢 Working |
+| Account login | 🟢 Working |
+| Online chat | 🟢 Working |
+| User profiles | 🟢 Working |
+| Rankings | 🟢 Working |
+| Beatmap catalogue | 🟢 Working |
+| Beatmap search | 🟢 Working |
+| Direct beatmap downloads | 🟢 Working |
+| Live OSZ imports | 🟢 Working |
+| Mod selection | 🟢 Working |
+| Xbox controller | 🟢 Working |
+| Results screen | 🟢 Working |
+| USB keyboard | 🟡 Partial |
+| OSK skin imports | ⚪ Unverified |
+| USB mouse movement | 🔴 Broken |
+| USB mouse clicks | 🔴 Broken |
+| Cursor stability | 🔴 Broken |
+| Complete gameplay | 🔴 Broken |
+| Black screen prevention | 🔴 Unresolved |
+| In-game audio | ⚪ Unverified |
+| Multiplayer gameplay | ⚪ Unverified |
+| Official score submission | 🔴 Unavailable |
+
+### 🐛 Known Issues
+
+- USB mouse movement and clicks are not working correctly.
+- Cursor flickering and sudden position jumps.
+- Possible conflicts between absolute and relative input events.
+- Gameplay crashes caused by ArgonHealthDisplayBar.GlowColour.
+- Rendering stops after fatal host exceptions.
+- NativeAOT MessagePack compatibility issues.
+- SQLite metadata cache initialization errors.
+
+### 🎯 V15 Development Roadmap
+
+- [ ] Restore physical USB mouse movement.
+- [ ] Restore USB mouse clicks.
+- [ ] Eliminate cursor flickering.
+- [ ] Prevent sudden cursor position jumps.
+- [ ] Fix gameplay HUD exceptions.
+- [ ] Prevent black screens and host crashes.
+- [ ] Investigate MessagePack compatibility.
+- [ ] Verify gameplay audio.
+- [ ] Complete a playable beatmap.
+- [ ] Preserve online downloads and manual OSZ imports.
+
+### 📈 V14 Hardware Testing
+
+| Result | Tests |
+|---|---:|
+| 🟢 Passed | 7 |
+| 🔴 Failed | 3 |
+| ⚪ Not tested | 2 |
+
+**70% of completed tests passed.**
+
+This percentage represents test results,
+not overall game stability.
+
+---
+
+<p align="center">
+  <b>Port by ACTX</b><br>
+  Based in part on the original Xbox UWP port by mareczek1113.
+</p>
 
