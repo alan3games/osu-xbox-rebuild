@@ -156,12 +156,10 @@ with ppy or the official osu! development team.
 
 <div align="center">
 
-### 💻 Developed by ACTX
+### 💻 Port by ACTX
 
-Original Xbox port by **mareczek1113**
+Based in part on the original Xbox UWP port by **mareczek1113**.
 
-![Made with](https://img.shields.io/badge/Made_with-Passion-ff66aa?style=for-the-badge)
-![Development](https://img.shields.io/badge/Development-Active-success?style=for-the-badge)
 
 **One build closer to stability.**
 
