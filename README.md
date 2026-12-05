@@ -50,3 +50,121 @@ A full Native AOT build takes roughly 10 to 20 minutes. The package ends up in `
 This is an unofficial community project and is not affiliated with ppy or Microsoft.
 
 All original third-party copyright notices and licenses remain applicable.
+
+---
+
+<div align="center">
+
+# 🎮 osu! Xbox — Development Progress
+
+![Version](https://img.shields.io/badge/Version-V13-ff66aa?style=for-the-badge)
+![Status](https://img.shields.io/badge/Status-Experimental-orange?style=for-the-badge)
+![Platform](https://img.shields.io/badge/Xbox-Series_S%2FX-107C10?style=for-the-badge&logo=xbox)
+![Architecture](https://img.shields.io/badge/Architecture-x64-blue?style=for-the-badge)
+
+![DirectX](https://img.shields.io/badge/Graphics-Direct3D_11-purple?style=flat-square)
+![Audio](https://img.shields.io/badge/Audio-XAudio2-blue?style=flat-square)
+![NativeAOT](https://img.shields.io/badge/Compiler-NativeAOT-512BD4?style=flat-square)
+![Termux](https://img.shields.io/badge/Developed_with-Termux-black?style=flat-square)
+
+### Bringing osu! lazer to Xbox
+
+**Developed on Android. Built in the cloud. Tested on Xbox.**
+
+</div>
+
+---
+
+## 📊 Development History
+
+| Build | Development progress |
+|:---:|:---|
+| V1 | Initial UWP package reconstruction |
+| V2 | AppContainer compatibility improvements |
+| V3 | NativeAOT startup diagnostics |
+| V4 | COM interoperability and input configuration |
+| V5 | Native graphics interoperability fixes |
+| V6 | SwapChain and framebuffer diagnostics |
+| V7 | Direct3D 11 initialization improvements |
+| V8 | Render resolution and framebuffer fixes |
+| V9 | NativeAOT graphics structure improvements |
+| V10 | Functional graphical startup |
+| V11 | Functional XAudio2 audio, controller and online login |
+| V12 | Hybrid cursor and startup beatmap imports |
+| V13 | Live imports, JSON compatibility and USB mouse improvements |
+
+## 🧩 Feature Compatibility
+
+| Feature | Status |
+|:---|:---:|
+| Application startup | 🟢 Working |
+| Direct3D 11 rendering | 🟢 Working |
+| XAudio2 audio | 🟢 Working |
+| Xbox controller | 🟢 Working |
+| User authentication | 🟢 Working |
+| Online chat | 🟢 Working |
+| USB keyboard | 🟡 Testing |
+| USB mouse | 🟡 Experimental |
+| OSZ beatmap imports | 🟡 Partial |
+| OSK skin imports | 🟡 Testing |
+| Live file imports | 🟡 Experimental |
+| Online beatmap catalogue | 🟡 In development |
+| Gameplay stability | 🟡 In development |
+| Game modifiers | 🟡 In development |
+| Multiplayer | ⚪ Untested |
+| Official score submission | 🔴 Unavailable |
+
+## 🚀 Development Roadmap
+
+- [x] Reconstruct UWP application
+- [x] NativeAOT compilation
+- [x] Direct3D 11 rendering
+- [x] XAudio2 audio backend
+- [x] Xbox controller integration
+- [x] Online authentication
+- [x] Online chat
+- [ ] Stable USB mouse support
+- [ ] Stable live beatmap imports
+- [ ] Fully functional beatmap catalogue
+- [ ] Freeze-free gameplay
+- [ ] Multiplayer compatibility testing
+- [ ] Performance optimization
+- [ ] First stable beta release
+
+## ⚙️ Technical Specifications
+
+| Component | Technology |
+|:---|:---|
+| Target platform | Xbox Series S/X |
+| Application model | UWP |
+| Runtime | .NET 10 |
+| Architecture | x86-64 |
+| Compiler | NativeAOT |
+| Graphics API | Direct3D 11 |
+| Audio API | XAudio2 |
+| Build system | GitHub Actions |
+| Development environment | Android / Termux |
+
+## ⚠️ Experimental Software
+
+V13 introduces experimental fixes that require validation
+on physical Xbox hardware.
+
+This project is an unofficial port and is not affiliated
+with ppy or the official osu! development team.
+
+---
+
+<div align="center">
+
+### 💻 Developed by ACTX Gaming
+
+Original Xbox port by **mareczek1113**
+
+![Made with](https://img.shields.io/badge/Made_with-Passion-ff66aa?style=for-the-badge)
+![Development](https://img.shields.io/badge/Development-Active-success?style=for-the-badge)
+
+**One build closer to stability.**
+
+</div>
+
