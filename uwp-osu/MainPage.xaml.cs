@@ -44,6 +44,58 @@ public sealed partial class MainPage : Page
         App.PointerMode == "usb-native" ||
         App.PointerMode == "usb-visible";
 
+    // V19: Optional native input availability diagnostics.
+    private void inspectNativeInput()
+    {
+        try
+        {
+            var controllers = RawGameController.RawGameControllers;
+
+            log($"V19 RAW CONTROLLERS: Count={controllers.Count}");
+
+            foreach (var device in controllers)
+            {
+                log($"V19 RAW CONTROLLER: VID={device.HardwareVendorId:X4}, PID={device.HardwareProductId:X4}, Buttons={device.ButtonCount}, Axes={device.AxisCount}, Switches={device.SwitchCount}");
+            }
+        }
+        catch (Exception ex)
+        {
+            log("V19 RAW CONTROLLER FAILED: " + ex);
+        }
+
+        try
+        {
+            if (!System.Runtime.InteropServices.NativeLibrary.TryLoad(
+                "GameInput.dll",
+                typeof(MainPage).Assembly,
+                System.Runtime.InteropServices.DllImportSearchPath.System32,
+                out IntPtr library))
+            {
+                log("V19 GAMEINPUT: Library unavailable");
+                return;
+            }
+
+            try
+            {
+                log("V19 GAMEINPUT: Library loaded");
+
+                bool available =
+                    System.Runtime.InteropServices.NativeLibrary.TryGetExport(
+                        library, "GameInputCreate", out _);
+
+                log($"V19 GAMEINPUT: GameInputCreate={available}");
+            }
+            finally
+            {
+                System.Runtime.InteropServices.NativeLibrary.Free(library);
+            }
+        }
+        catch (Exception ex)
+        {
+            log("V19 GAMEINPUT FAILED: " + ex);
+        }
+    }
+
     private void inspectMouseDevices()
     {
         try
@@ -555,6 +607,7 @@ public sealed partial class MainPage : Page
         if (started) return;
         started = true;
         BootDiagnostics.Write("08 MainPage Loaded");
+        inspectNativeInput();
         Info.Text = "Initializing Direct3D11 host";
 
         Veldrid.D3D11.UwpDiagnostics.Log = log;

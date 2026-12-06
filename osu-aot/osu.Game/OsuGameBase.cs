@@ -279,7 +279,17 @@ namespace osu.Game
                 // special case for android builds, which can't read DLLs from a packed apk.
                 // should eventually be handled in a better way.
                 VersionHash = $"{Version}-{RuntimeInfo.OS}".ComputeMD5Hash();
+#if XBOX
+                Logger.Log("V19 VERSION HASH: Platform fallback used", LoggingTarget.Network);
+#endif
             }
+
+#if XBOX
+            Logger.Log($"V19 CLIENT VERSION: {Version}", LoggingTarget.Network);
+            Logger.Log($"V19 ASSEMBLY VERSION: {AssemblyVersion}", LoggingTarget.Network);
+            Logger.Log($"V19 DEPLOYED BUILD: {IsDeployedBuild}", LoggingTarget.Network);
+            Logger.Log($"V19 ASSEMBLY LOCATION EMPTY: {string.IsNullOrEmpty(typeof(OsuGameBase).Assembly.Location)}", LoggingTarget.Network);
+#endif
 
             Resources.AddStore(new DllResourceStore(OsuResources.ResourceAssembly));
 

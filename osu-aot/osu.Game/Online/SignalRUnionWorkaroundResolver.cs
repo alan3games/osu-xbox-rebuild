@@ -18,6 +18,14 @@ using System.Linq;
 using MessagePack;
 using MessagePack.Formatters;
 using MessagePack.Resolvers;
+#if XBOX
+using osu.Game.Online.API;
+using osu.Game.Online.Metadata;
+using osu.Game.Online.Rooms;
+using osu.Game.Replays.Legacy;
+using osu.Game.Rulesets.Scoring;
+#endif
+
 
 namespace osu.Game.Online
 {
@@ -37,6 +45,17 @@ namespace osu.Game.Online
 #if XBOX
             return new Dictionary<Type, IMessagePackFormatter>
             {
+                // V19: Explicit NativeAOT formatters.
+                [typeof(DailyChallengeInfo?)] = new NullableFormatter<DailyChallengeInfo>(),
+                [typeof(IEnumerable<APIMod>)] = new InterfaceEnumerableFormatter<APIMod>(),
+                [typeof(IList<MultiplayerRoomUser>)] = new InterfaceListFormatter2<MultiplayerRoomUser>(),
+                [typeof(IList<MultiplayerPlaylistItem>)] = new InterfaceListFormatter2<MultiplayerPlaylistItem>(),
+                [typeof(IList<MultiplayerCountdown>)] = new InterfaceListFormatter2<MultiplayerCountdown>(),
+                [typeof(List<MultiplayerTeam>)] = new ListFormatter<MultiplayerTeam>(),
+                [typeof(Dictionary<int, RankedPlayUserInfo>)] = new DictionaryFormatter<int, RankedPlayUserInfo>(),
+                [typeof(IList<LegacyReplayFrame>)] = new InterfaceListFormatter2<LegacyReplayFrame>(),
+                [typeof(Dictionary<HitResult, int>)] = new DictionaryFormatter<HitResult, int>(),
+
                 [typeof(ChangeSlotRequest)] = new TypeRedirectingFormatter<ChangeSlotRequest, MatchUserRequest>(),
                 [typeof(ChangeTeamRequest)] = new TypeRedirectingFormatter<ChangeTeamRequest, MatchUserRequest>(),
                 [typeof(StartMatchCountdownRequest)] = new TypeRedirectingFormatter<StartMatchCountdownRequest, MatchUserRequest>(),
@@ -119,10 +138,18 @@ namespace osu.Game.Online
             }
 
             public void Serialize(ref MessagePackWriter writer, TActual value, MessagePackSerializerOptions options) =>
+#if XBOX
+                baseFormatter.Serialize(ref writer, (TBase)(object)value, options);
+#else
                 baseFormatter.Serialize(ref writer, (TBase)(object)value, StandardResolver.Options);
+#endif
 
             public TActual Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options) =>
+#if XBOX
+                (TActual)(object)baseFormatter.Deserialize(ref reader, options);
+#else
                 (TActual)(object)baseFormatter.Deserialize(ref reader, StandardResolver.Options);
+#endif
         }
     }
 }

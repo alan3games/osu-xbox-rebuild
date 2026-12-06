@@ -92,7 +92,7 @@ $manifest = $manifest.Replace(
 
 $manifest = $manifest.Replace(
     'Version="1.0.0.0"',
-    'Version="1.0.18.0" ProcessorArchitecture="x64"'
+    'Version="1.0.19.0" ProcessorArchitecture="x64"'
 )
 
 $manifest | Set-Content `
