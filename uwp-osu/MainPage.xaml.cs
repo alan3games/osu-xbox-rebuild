@@ -32,12 +32,50 @@ public sealed partial class MainPage : Page
     private double rawX, rawY;
     private int rawLogs;
 
+    // V18: Native mouse diagnostics.
+    private Windows.Devices.Input.MouseDevice? nativeMouse;
+    private int diagnosticPointerEvents;
+    private long diagnosticRawPrevious;
+    private long diagnosticCorePrevious;
+    private long diagnosticPadSamples;
+    private long diagnosticPadPrevious;
+
+    private bool visibleUsb =>
+        App.PointerMode == "usb-native" ||
+        App.PointerMode == "usb-visible";
+
+    private void inspectMouseDevices()
+    {
+        try
+        {
+            var caps = new Windows.Devices.Input.MouseCapabilities();
+
+            log($"V18 MOUSE CAPS: Present={caps.MousePresent}, Buttons={caps.NumberOfButtons}");
+
+            foreach (var device in Windows.Devices.Input.PointerDevice.GetPointerDevices())
+                log($"V18 DEVICES: Type={device.PointerDeviceType}, Integrated={device.IsIntegrated}");
+        }
+        catch (Exception ex)
+        {
+            log("V18 DEVICE QUERY FAILED: " + ex);
+        }
+    }
+
+    private void inspectPointer(string source, PointerPoint pt)
+    {
+        int count = ++diagnosticPointerEvents;
+
+        if (count <= 30 || count % 1000 == 0)
+            log($"V18 POINTER: Source={source}, ID={pt.PointerId}, Type={pt.PointerDevice.PointerDeviceType}, Position={pt.Position}, Buttons={mouseButtonMask(pt.Properties)}");
+    }
+
+
     public MainPage()
     {
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V16 - Initializing";
+        Info.Text = "osu! Xbox V18 - Initializing";
 
         osu.Framework.Logging.XboxLogRotation.Append(statusPath, "\n--- New session ---\n");
         bridge.AutomaticInput = App.PointerMode == "auto";
@@ -81,6 +119,8 @@ public sealed partial class MainPage : Page
 
         log($"V16: Pointer mode={App.PointerMode}, PadPointerEnabled={bridge.PadPointerEnabled}");
 
+        log($"V18 EMULATION: Mode={App.PointerMode}, Policy={Application.Current.RequiresPointerMode}");
+        inspectMouseDevices();
         wireInput();
     }
 
@@ -146,7 +186,9 @@ public sealed partial class MainPage : Page
         {
             var p = e.GetCurrentPoint(Panel).Position;
             panelMoves++;
-            if (App.PointerMode != "system")
+            inspectPointer("panel-move", e.GetCurrentPoint(Panel));
+
+            if (App.PointerMode != "system" && !visibleUsb)
                 return;
             panelStamp = Environment.TickCount64;
             moveStamp = panelStamp;
@@ -176,9 +218,22 @@ public sealed partial class MainPage : Page
         // Only used when no pointer move event arrived for a moment, so the pad-driven system pointer is not affected.
         try
         {
-            Windows.Devices.Input.MouseDevice.GetForCurrentView().MouseMoved += (_, e) =>
+            nativeMouse = Windows.Devices.Input.MouseDevice.GetForCurrentView();
+            log($"V18 RAW DEVICE: Available={nativeMouse != null}");
+
+            if (nativeMouse == null)
+                throw new InvalidOperationException("MouseDevice unavailable");
+
+            nativeMouse.MouseMoved += (_, e) =>
             {
                 rawMouse++;
+
+                if (rawMouse <= 30 || rawMouse % 1000 == 0)
+                    log($"V18 RAW: Count={rawMouse}, DX={e.MouseDelta.X}, DY={e.MouseDelta.Y}, PadSamples={Interlocked.Read(ref diagnosticPadSamples)}");
+
+                // Visible experimental modes use absolute input.
+                if (visibleUsb)
+                    return;
                 if (++rawLogs <= 5 || rawLogs % 5000 == 0)
                     log($"V17 RAW: #{rawLogs}, DX={e.MouseDelta.X}, DY={e.MouseDelta.Y}, sensitivity={bridge.RawMouseSensitivity}");
                 if (App.PointerMode == "pad")
@@ -209,7 +264,9 @@ public sealed partial class MainPage : Page
         coreWin.PointerMoved += (_, e) =>
         {
             coreMoves++;
-            if (App.PointerMode != "system")
+            inspectPointer("core-move", e.CurrentPoint);
+
+            if (App.PointerMode != "system" && !visibleUsb)
                 return;
             moveStamp = Environment.TickCount64;
             rawX = e.CurrentPoint.Position.X;
@@ -222,6 +279,7 @@ public sealed partial class MainPage : Page
         {
             corePresses++;
             var pt = e.CurrentPoint;
+            inspectPointer("core-press", pt);
 
             logPress("core",
                 pt.PointerDevice.PointerDeviceType.ToString(),
@@ -317,6 +375,15 @@ public sealed partial class MainPage : Page
             if (pads.Count == 0) return null;
 
             var r = pads[0].GetCurrentReading();
+
+            if (Math.Abs(r.LeftThumbstickX) > 0.15 ||
+                Math.Abs(r.LeftThumbstickY) > 0.15 ||
+                Math.Abs(r.RightThumbstickX) > 0.15 ||
+                Math.Abs(r.RightThumbstickY) > 0.15 ||
+                r.LeftTrigger > 0.20 ||
+                r.RightTrigger > 0.20 ||
+                r.Buttons != GamepadButtons.None)
+                Interlocked.Increment(ref diagnosticPadSamples);
 
             bool view = (r.Buttons & GamepadButtons.View) != 0;
             if (view && !lastView && textActive)
@@ -441,7 +508,7 @@ public sealed partial class MainPage : Page
 
     private void syncMousePoint(PointerPoint pt)
     {
-        if (App.PointerMode == "system")
+        if (App.PointerMode == "system" || visibleUsb)
             bridge.PostPointerMove(
                 (float)pt.Position.X,
                 (float)pt.Position.Y);
@@ -540,6 +607,14 @@ public sealed partial class MainPage : Page
         {
             logMemory("tick");
 
+            long padSamples = Interlocked.Read(ref diagnosticPadSamples);
+
+            log($"V18 INPUT WINDOW: Raw={rawMouse - diagnosticRawPrevious}, Core={coreMoves - diagnosticCorePrevious}, PadSamples={padSamples - diagnosticPadPrevious}");
+
+            diagnosticRawPrevious = rawMouse;
+            diagnosticCorePrevious = coreMoves;
+            diagnosticPadPrevious = padSamples;
+
             long frameNow = Environment.TickCount64;
             long frameCount = Interlocked.Read(
                 ref Veldrid.D3D11.UwpDiagnostics.PresentCount);
@@ -635,7 +710,7 @@ public sealed partial class MainPage : Page
                         () =>
                         {
                             Info.Visibility = Visibility.Visible;
-                            Info.Text = "osu! Xbox V16 - Host error:\n"
+                            Info.Text = "osu! Xbox V18 - Host error:\n"
                                 + e.ToString();
                         });
             }

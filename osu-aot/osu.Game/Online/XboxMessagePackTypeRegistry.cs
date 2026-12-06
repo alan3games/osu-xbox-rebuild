@@ -3,6 +3,8 @@
 #nullable enable
 
 using MessagePack;
+using MessagePack.Formatters;
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -21,6 +23,8 @@ using osu.Game.Online.RankedPlay;
 using osu.Game.Online.Rooms;
 using osu.Game.Online.Spectator;
 using osu.Game.Users;
+using osu.Game.Replays.Legacy;
+using osu.Game.Rulesets.Scoring;
 
 namespace osu.Game.Online
 {
@@ -41,6 +45,35 @@ namespace osu.Game.Online
         private static readonly Dictionary<Type, ReadValue>
             readers = new();
 
+        // V18: Preserve concrete NativeAOT formatter constructors.
+        [DynamicDependency(
+            DynamicallyAccessedMemberTypes.PublicConstructors,
+            typeof(NullableFormatter<DailyChallengeInfo>))]
+        [DynamicDependency(
+            DynamicallyAccessedMemberTypes.PublicConstructors,
+            typeof(InterfaceEnumerableFormatter<APIMod>))]
+        [DynamicDependency(
+            DynamicallyAccessedMemberTypes.PublicConstructors,
+            typeof(InterfaceListFormatter2<MultiplayerRoomUser>))]
+        [DynamicDependency(
+            DynamicallyAccessedMemberTypes.PublicConstructors,
+            typeof(InterfaceListFormatter2<MultiplayerPlaylistItem>))]
+        [DynamicDependency(
+            DynamicallyAccessedMemberTypes.PublicConstructors,
+            typeof(InterfaceListFormatter2<MultiplayerCountdown>))]
+        // V18-2B: Nested multiplayer and spectator collections.
+        [DynamicDependency(
+            DynamicallyAccessedMemberTypes.PublicConstructors,
+            typeof(ListFormatter<MultiplayerTeam>))]
+        [DynamicDependency(
+            DynamicallyAccessedMemberTypes.PublicConstructors,
+            typeof(DictionaryFormatter<int, RankedPlayUserInfo>))]
+        [DynamicDependency(
+            DynamicallyAccessedMemberTypes.PublicConstructors,
+            typeof(InterfaceListFormatter2<LegacyReplayFrame>))]
+        [DynamicDependency(
+            DynamicallyAccessedMemberTypes.PublicConstructors,
+            typeof(DictionaryFormatter<HitResult, int>))]
         static XboxMessagePackTypeRegistry()
         {
             Register<BeatmapAvailability>();
@@ -167,7 +200,7 @@ namespace osu.Game.Online
             catch (Exception ex)
             {
                 osu.Framework.Logging.Logger.Log(
-                    $"V17 MESSAGEPACK WRITE FAILED: {typeof(T).FullName}",
+                    $"V18 MESSAGEPACK WRITE FAILED: {typeof(T).FullName}",
                     "network");
 
                 for (Exception? cause = ex;
@@ -175,7 +208,7 @@ namespace osu.Game.Online
                      cause = cause.InnerException)
                 {
                     osu.Framework.Logging.Logger.Log(
-                        $"V17 MESSAGEPACK CAUSE: {cause.GetType().FullName}: {cause.Message}",
+                        $"V18 MESSAGEPACK CAUSE: {cause.GetType().FullName}: {cause.Message}",
                         "network");
                 }
 
@@ -195,7 +228,7 @@ namespace osu.Game.Online
             catch (Exception ex)
             {
                 osu.Framework.Logging.Logger.Log(
-                    $"V17 MESSAGEPACK READ FAILED: {typeof(T).FullName}",
+                    $"V18 MESSAGEPACK READ FAILED: {typeof(T).FullName}",
                     "network");
 
                 for (Exception? cause = ex;
@@ -203,7 +236,7 @@ namespace osu.Game.Online
                      cause = cause.InnerException)
                 {
                     osu.Framework.Logging.Logger.Log(
-                        $"V17 MESSAGEPACK CAUSE: {cause.GetType().FullName}: {cause.Message}",
+                        $"V18 MESSAGEPACK CAUSE: {cause.GetType().FullName}: {cause.Message}",
                         "network");
                 }
 

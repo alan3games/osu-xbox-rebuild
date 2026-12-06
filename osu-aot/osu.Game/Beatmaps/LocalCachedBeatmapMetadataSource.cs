@@ -3,6 +3,7 @@
 
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading.Tasks;
@@ -27,10 +28,10 @@ namespace osu.Game.Beatmaps
         private readonly Storage storage;
 
 #if XBOX
-        private volatile FileWebRequest? cacheDownloadRequest;
-        private readonly object xboxCacheLock = new object();
-        private Task? xboxCacheTask;
-        private bool xboxCacheDisposed;
+        private static readonly object xboxCacheLock = new object();
+        private static readonly Dictionary<string, Task> xboxCacheTasks =
+            new Dictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
+        private volatile bool xboxCacheDisposed;
 #else
         private FileWebRequest? cacheDownloadRequest;
 #endif
@@ -80,13 +81,38 @@ namespace osu.Game.Beatmaps
             return false;
         }
 
+#if XBOX
         public bool Available =>
-            // no download in progress.
-            cacheDownloadRequest == null
-            // cached database exists on disk.
-            && storage.Exists(cache_database_name);
+            !xboxCacheDisposed &&
+            !isXboxCacheDownloading() &&
+            storage.Exists(cache_database_name);
+
+        private bool isXboxCacheDownloading()
+        {
+            string path = Path.GetFullPath(
+                storage.GetFullPath(cache_database_name));
+
+            lock (xboxCacheLock)
+                return xboxCacheTasks.TryGetValue(path, out var task)
+                    && !task.IsCompleted;
+        }
+#else
+        public bool Available =>
+            cacheDownloadRequest == null &&
+            storage.Exists(cache_database_name);
+#endif
 
         public bool TryLookup(BeatmapInfo beatmapInfo, [NotNullWhen(true)] out OnlineBeatmapMetadata? onlineMetadata)
+        {
+#if XBOX
+            lock (xboxCacheLock)
+                return tryLookupInternal(beatmapInfo, out onlineMetadata);
+#else
+            return tryLookupInternal(beatmapInfo, out onlineMetadata);
+#endif
+        }
+
+        private bool tryLookupInternal(BeatmapInfo beatmapInfo, [NotNullWhen(true)] out OnlineBeatmapMetadata? onlineMetadata)
         {
             Debug.Assert(beatmapInfo.BeatmapSet != null);
 
@@ -134,8 +160,13 @@ namespace osu.Game.Beatmaps
                     case 26: // SQLITE_NOTADB
                     case 11: // SQLITE_CORRUPT
                         // only attempt purge & re-download if there is no other refetch in progress
+#if XBOX
+                        if (xboxCacheDisposed || isXboxCacheDownloading())
+                            return false;
+#else
                         if (cacheDownloadRequest != null)
                             return false;
+#endif
 
 #if !XBOX
                         tryPurgeCache();
@@ -276,105 +307,106 @@ namespace osu.Game.Beatmaps
                 if (xboxCacheDisposed || DebugUtils.IsNUnitRunning)
                     return Task.CompletedTask;
 
-                if (xboxCacheTask != null &&
-                    !xboxCacheTask.IsCompleted)
+                string databasePath = Path.GetFullPath(
+                    storage.GetFullPath(cache_database_name, true));
+
+                if (xboxCacheTasks.TryGetValue(databasePath, out var active)
+                    && !active.IsCompleted)
                 {
-                    log("V17: Reusing active metadata download.");
-                    return xboxCacheTask;
+                    log("V18: Reusing shared metadata download.");
+                    return active;
                 }
 
-                string databasePath =
-                    storage.GetFullPath(cache_database_name, true);
+                var task = Task.Run(() =>
+                    downloadXboxCache(databasePath));
 
-                string compressedPath = databasePath + ".bz2";
-                string temporaryPath = databasePath + ".v17.tmp";
+                xboxCacheTasks[databasePath] = task;
 
-                var request = new FileWebRequest(
+                return task;
+            }
+        }
+
+        private static async Task downloadXboxCache(string databasePath)
+        {
+            string suffix = ".v18." + Guid.NewGuid().ToString("N");
+            string compressedPath = databasePath + suffix + ".bz2";
+            string temporaryPath = databasePath + suffix + ".tmp";
+
+            try
+            {
+                log("V18: Starting shared metadata cache download.");
+
+                using (var request = new FileWebRequest(
                     compressedPath,
-                    $"https://assets.ppy.sh/client-resources/{cache_database_name}.bz2?{DateTimeOffset.UtcNow:yyyyMMdd}");
-
-                cacheDownloadRequest = request;
-
-                xboxCacheTask = Task.Run(async () =>
+                    $"https://assets.ppy.sh/client-resources/{cache_database_name}.bz2?{DateTimeOffset.UtcNow:yyyyMMdd}"))
                 {
-                    try
+                    await request.PerformAsync().ConfigureAwait(false);
+
+                    if (request.Aborted || !request.Completed)
+                        throw new IOException("Metadata download incomplete.");
+                }
+
+                using (var input = File.OpenRead(compressedPath))
+                using (var output = new FileStream(
+                    temporaryPath,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None))
+                using (var bz2 = BZip2Stream.Create(
+                    input, CompressionMode.Decompress, false))
+                {
+                    bz2.CopyTo(output);
+                    output.Flush();
+                }
+
+                var builder = new SqliteConnectionStringBuilder
+                {
+                    DataSource = temporaryPath,
+                    Mode = SqliteOpenMode.ReadOnly,
+                    Pooling = false
+                };
+
+                using (var db = new SqliteConnection(builder.ToString()))
+                {
+                    db.Open();
+
+                    if (getCacheVersion(db) is not (2 or 3))
+                        throw new InvalidDataException(
+                            "Unsupported metadata schema.");
+
+                    using var integrity = db.CreateCommand();
+                    integrity.CommandText = "PRAGMA quick_check(1)";
+
+                    if (!string.Equals(
+                        integrity.ExecuteScalar()?.ToString(),
+                        "ok",
+                        StringComparison.OrdinalIgnoreCase))
                     {
-                        log("V17: Starting metadata cache download.");
-
-                        await request.PerformAsync()
-                            .ConfigureAwait(false);
-
-                        using (var input = File.OpenRead(compressedPath))
-                        using (var output = new FileStream(
-                            temporaryPath,
-                            FileMode.Create,
-                            FileAccess.Write,
-                            FileShare.None))
-                        using (var bz2 = BZip2Stream.Create(
-                            input, CompressionMode.Decompress, false))
-                        {
-                            bz2.CopyTo(output);
-                            output.Flush();
-                        }
-
-                        var builder = new SqliteConnectionStringBuilder
-                        {
-                            DataSource = temporaryPath,
-                            Mode = SqliteOpenMode.ReadOnly,
-                            Pooling = false
-                        };
-
-                        using (var db = new SqliteConnection(
-                            builder.ToString()))
-                        {
-                            db.Open();
-
-                            if (getCacheVersion(db) is not (2 or 3))
-                                throw new InvalidDataException(
-                                    "Unsupported metadata schema.");
-                        }
-
-                        lock (xboxCacheLock)
-                        {
-                            if (xboxCacheDisposed)
-                                return;
-
-                            SqliteConnection.ClearAllPools();
-
-                            File.Move(
-                                temporaryPath,
-                                databasePath,
-                                true);
-                        }
-
-                        log("V17: Metadata cache installed successfully.");
+                        throw new InvalidDataException(
+                            "Metadata database integrity check failed.");
                     }
-                    catch (Exception ex)
-                    {
-                        log($"V17: Metadata cache refresh failed: {ex}");
-                    }
-                    finally
-                    {
-                        deleteXboxTemporaryFile(compressedPath);
-                        deleteXboxTemporaryFile(temporaryPath);
+                }
 
-                        lock (xboxCacheLock)
-                        {
-                            cacheDownloadRequest = null;
+                log("V18: Metadata database integrity check passed.");
 
-                            try
-                            {
-                                request.Dispose();
-                            }
-                            catch (Exception ex)
-                            {
-                                log($"V17: Request cleanup failed: {ex}");
-                            }
-                        }
-                    }
-                });
+                lock (xboxCacheLock)
+                {
+                    File.Move(temporaryPath, databasePath, true);
+                }
 
-                return xboxCacheTask;
+                log("V18: Shared metadata cache installed successfully.");
+            }
+            catch (Exception ex)
+            {
+                log($"V18: Metadata cache refresh failed: {ex}");
+            }
+            finally
+            {
+                deleteXboxTemporaryFile(compressedPath);
+                deleteXboxTemporaryFile(temporaryPath);
+
+                lock (xboxCacheLock)
+                    xboxCacheTasks.Remove(databasePath);
             }
         }
 
@@ -386,12 +418,22 @@ namespace osu.Game.Beatmaps
             }
             catch (Exception ex)
             {
-                log($"V17: Temporary cache cleanup failed: {ex}");
+                log($"V18: Temporary cache cleanup failed: {ex}");
             }
         }
 #endif
 
         public bool IsAtLeastVersion(int version)
+        {
+#if XBOX
+            lock (xboxCacheLock)
+                return isAtLeastVersionInternal(version);
+#else
+            return isAtLeastVersionInternal(version);
+#endif
+        }
+
+        private bool isAtLeastVersionInternal(int version)
         {
 #if XBOX
             if (!Available)
@@ -411,7 +453,7 @@ namespace osu.Game.Beatmaps
                 ex.SqliteErrorCode == 5 ||
                 ex.SqliteErrorCode == 6)
             {
-                log($"V17: Metadata cache temporarily unavailable: {ex.Message}");
+                log($"V18: Metadata cache temporarily unavailable: {ex.Message}");
                 return false;
             }
 #endif
@@ -422,7 +464,7 @@ namespace osu.Game.Beatmaps
             }
         }
 
-        private int getCacheVersion(SqliteConnection connection)
+        private static int getCacheVersion(SqliteConnection connection)
         {
             using (var cmd = connection.CreateCommand())
             {
@@ -575,8 +617,9 @@ namespace osu.Game.Beatmaps
 #if XBOX
             lock (xboxCacheLock)
             {
+                // Shared downloads belong to the cache path,
+                // not to an individual metadata source.
                 xboxCacheDisposed = true;
-                cacheDownloadRequest?.Dispose();
             }
 #else
             cacheDownloadRequest?.Dispose();

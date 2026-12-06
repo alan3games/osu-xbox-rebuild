@@ -18,7 +18,7 @@ sealed partial class App : Application
 
     public App()
     {
-        BootDiagnostics.Write("V16 BUILD - 01 App constructor");
+        BootDiagnostics.Write("V18 BUILD - 01 App constructor");
         InitializeComponent();
         BootDiagnostics.Write("02 App XAML initialized");
 
@@ -30,7 +30,7 @@ sealed partial class App : Application
             {
                 string mode = System.IO.File.ReadAllText(path).Trim().ToLowerInvariant();
 
-                if (mode == "auto" || mode == "pad" || mode == "system" || mode == "hybrid" || mode == "usb")
+                if (mode == "auto" || mode == "pad" || mode == "system" || mode == "hybrid" || mode == "usb" || mode == "usb-native" || mode == "usb-visible" || mode == "usb-raw-native")
                     PointerMode = mode;
                 else if (mode == "compat")
                     PointerMode = "system";
@@ -43,8 +43,8 @@ sealed partial class App : Application
             // Keep the default.
         }
 
-        // Only "pad" switches the console's pointer off; with it off the console also stops delivering USB mouse input.
-        RequiresPointerMode = PointerMode == "pad" ? ApplicationRequiresPointerMode.WhenRequested : ApplicationRequiresPointerMode.Auto;
+        // V18: Compare native input with and without automatic Xbox pointer emulation.
+        RequiresPointerMode = (PointerMode == "pad" || PointerMode == "usb-native" || PointerMode == "usb-raw-native") ? ApplicationRequiresPointerMode.WhenRequested : ApplicationRequiresPointerMode.Auto;
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs e)
