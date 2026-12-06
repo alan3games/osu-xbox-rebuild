@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using osu.Framework.Input.StateChanges;
 using osu.Framework.Platform;
 using osu.Framework.Platform.Xbox;
@@ -14,6 +15,67 @@ namespace osu.Framework.Input.Handlers.Keyboard
         private readonly UwpHostBridge bridge;
         private readonly HashSet<Key> pressed = new();
         private readonly object sync = new();
+
+        private int latencySamples;
+        private double latencyTotal;
+        private double latencyMaximum;
+        private int latencyOver8;
+        private int latencyOver16;
+
+        private sealed class TimedKeyInput : KeyboardKeyInput
+        {
+            public readonly long QueuedAt =
+                Stopwatch.GetTimestamp();
+
+            public TimedKeyInput(Key key, bool down)
+                : base(key, down)
+            {
+            }
+        }
+
+        public override void CollectPendingInputs(List<IInput> inputs)
+        {
+            int start = inputs.Count;
+
+            base.CollectPendingInputs(inputs);
+
+            long now = Stopwatch.GetTimestamp();
+
+            for (int i = start; i < inputs.Count; i++)
+            {
+                if (inputs[i] is not TimedKeyInput timed)
+                    continue;
+
+                double ms = (now - timed.QueuedAt)
+                    * 1000.0 / Stopwatch.Frequency;
+
+                latencySamples++;
+                latencyTotal += ms;
+                latencyMaximum = Math.Max(latencyMaximum, ms);
+
+                if (ms > 8)
+                    latencyOver8++;
+
+                if (ms > 16)
+                    latencyOver16++;
+
+                if (latencySamples >= 256)
+                {
+                    Log($"V17 KEYBOARD QUEUE: " +
+                        $"Samples={latencySamples}, " +
+                        $"Average={latencyTotal / latencySamples:F3} ms, " +
+                        $"Max={latencyMaximum:F3} ms, " +
+                        $"Over8ms={latencyOver8}, " +
+                        $"Over16ms={latencyOver16}");
+
+                    latencySamples = 0;
+                    latencyTotal = 0;
+                    latencyMaximum = 0;
+                    latencyOver8 = 0;
+                    latencyOver16 = 0;
+                }
+            }
+        }
 
         public UwpKeyboardHandler(UwpHostBridge bridge)
         {
@@ -59,7 +121,7 @@ namespace osu.Framework.Input.Handlers.Keyboard
 
                 if (changed)
                     PendingInputs.Enqueue(
-                        new KeyboardKeyInput(key, down));
+                        new TimedKeyInput(key, down));
             }
         }
 

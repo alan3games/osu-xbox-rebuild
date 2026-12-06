@@ -87,12 +87,24 @@ namespace osu.Game.Rulesets.Taiko
                     {
                         new KeyBinding(InputKey.D, TaikoAction.LeftRim),
                         new KeyBinding(InputKey.MouseRight, TaikoAction.LeftRim),
+#if XBOX
+                        new KeyBinding(InputKey.Joystick3, TaikoAction.LeftRim),
+#endif
                         new KeyBinding(InputKey.F, TaikoAction.LeftCentre),
                         new KeyBinding(InputKey.MouseLeft, TaikoAction.LeftCentre),
+#if XBOX
+                        new KeyBinding(InputKey.Joystick2, TaikoAction.LeftCentre),
+#endif
                         new KeyBinding(InputKey.J, TaikoAction.RightCentre),
                         new KeyBinding(InputKey.None, TaikoAction.RightCentre),
+#if XBOX
+                        new KeyBinding(InputKey.Joystick1, TaikoAction.RightCentre),
+#endif
                         new KeyBinding(InputKey.K, TaikoAction.RightRim),
                         new KeyBinding(InputKey.None, TaikoAction.RightRim),
+#if XBOX
+                        new KeyBinding(InputKey.Joystick4, TaikoAction.RightRim),
+#endif
                     };
 
                 case EDITOR_VARIANT:

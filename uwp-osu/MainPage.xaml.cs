@@ -22,6 +22,8 @@ public sealed partial class MainPage : Page
     private readonly UwpHostBridge bridge = new UwpHostBridge();
     private readonly string statusPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "status.txt");
     private bool started;
+    private bool windowActive = true;
+    private bool appSuspended;
     private long diagnosticLastFrameCount;
     private long diagnosticLastFrameSample;
     private int pointerLogs;
@@ -52,13 +54,59 @@ public sealed partial class MainPage : Page
         // The scale can change without the panel resizing (display scale setting, moving between displays), and positions depend on it.
         DisplayInformation.GetForCurrentView().DpiChanged += (_, _) => publishSize();
 
-        Window.Current.CoreWindow.Activated += (_, e) => bridge.SetActive(e.WindowActivationState != CoreWindowActivationState.Deactivated);
-        Windows.UI.Xaml.Application.Current.Suspending += (_, _) => bridge.NotifySuspending();
-        Windows.UI.Xaml.Application.Current.Resuming += (_, _) => bridge.NotifyResumed();
+        Window.Current.CoreWindow.Activated += (_, e) =>
+        {
+            windowActive =
+                e.WindowActivationState !=
+                CoreWindowActivationState.Deactivated;
+
+            updateInputActivity();
+        };
+
+        Windows.UI.Xaml.Application.Current.Suspending += (_, _) =>
+        {
+            appSuspended = true;
+            updateInputActivity();
+            bridge.NotifySuspending();
+            log("V17 LIFECYCLE: Suspended");
+        };
+
+        Windows.UI.Xaml.Application.Current.Resuming += (_, _) =>
+        {
+            appSuspended = false;
+            bridge.NotifyResumed();
+            updateInputActivity();
+            log("V17 LIFECYCLE: Resumed");
+        };
 
         log($"V16: Pointer mode={App.PointerMode}, PadPointerEnabled={bridge.PadPointerEnabled}");
 
         wireInput();
+    }
+
+    private void updateInputActivity()
+    {
+        bool active = windowActive && !appSuspended;
+
+        if (bridge.IsActive == active)
+            return;
+
+        bridge.SetActive(active);
+
+        if (!active)
+        {
+            try
+            {
+                Window.Current.CoreWindow.ReleasePointerCapture();
+            }
+            catch (Exception ex)
+            {
+                if (captureErrors++ < 3)
+                    log("V17 capture release failed: " + ex.Message);
+            }
+        }
+
+        log($"V17 INPUT ACTIVE: {active}");
     }
 
     private void wireInput()
@@ -80,7 +128,7 @@ public sealed partial class MainPage : Page
                 if (key >= 195 && key <= 218)
                     return;
 
-                bridge.NotifyKeyboardActivity();
+                // V17: Keyboard input is independent of pointer ownership.
                 bridge.PostKey(key, true);
             }
         };
@@ -108,8 +156,19 @@ public sealed partial class MainPage : Page
             bridge.PostPointerMove((float)p.X, (float)p.Y);
         };
 
-        Panel.PointerPressed += (_, e) => { panelPresses++; panelStamp = Environment.TickCount64; logPress("panel", e.Pointer.PointerDeviceType.ToString(), e.GetCurrentPoint(Panel).Properties.PointerUpdateKind); var pt = e.GetCurrentPoint(Panel); postButton(pt.Position, pt.Properties.PointerUpdateKind, true); };
-        Panel.PointerReleased += (_, e) => { var pt = e.GetCurrentPoint(Panel); postButton(pt.Position, pt.Properties.PointerUpdateKind, false); };
+        Panel.PointerPressed += (_, e) =>
+        {
+            panelPresses++;
+            panelStamp = Environment.TickCount64;
+
+            var pt = e.GetCurrentPoint(Panel);
+            logPress("panel", e.Pointer.PointerDeviceType.ToString(),
+                pt.Properties.PointerUpdateKind);
+
+            // V17: Diagnostic only.
+            // CoreWindow owns mouse button delivery.
+        };
+
 
         // Diagnostics + fallback: if the XAML panel gets no pointer events (hit testing / Xbox pointer mode), the CoreWindow may still get them.
         // They are only forwarded when the panel has been silent for a moment, so nothing is posted twice.
@@ -120,8 +179,8 @@ public sealed partial class MainPage : Page
             Windows.Devices.Input.MouseDevice.GetForCurrentView().MouseMoved += (_, e) =>
             {
                 rawMouse++;
-                if (++rawLogs <= 20 || rawLogs % 100 == 0)
-                    log($"V16 RAW: #{rawLogs}, DX={e.MouseDelta.X}, DY={e.MouseDelta.Y}, sensitivity={bridge.RawMouseSensitivity}");
+                if (++rawLogs <= 5 || rawLogs % 5000 == 0)
+                    log($"V17 RAW: #{rawLogs}, DX={e.MouseDelta.X}, DY={e.MouseDelta.Y}, sensitivity={bridge.RawMouseSensitivity}");
                 if (App.PointerMode == "pad")
                     return;
 
@@ -163,25 +222,63 @@ public sealed partial class MainPage : Page
         {
             corePresses++;
             var pt = e.CurrentPoint;
-            logPress("core", pt.PointerDevice.PointerDeviceType.ToString(), pt.Properties.PointerUpdateKind);
-            if (App.PointerMode == "system" &&
-                Environment.TickCount64 - panelStamp < 500) return;
-            postButton(pt.Position, pt.Properties.PointerUpdateKind, true);
-        };
-        coreWin.PointerReleased += (_, e) =>
-        {
-            if (App.PointerMode == "system" &&
-                Environment.TickCount64 - panelStamp < 500) return;
-            var pt = e.CurrentPoint;
-            postButton(pt.Position, pt.Properties.PointerUpdateKind, false);
-        };
 
-        Panel.PointerWheelChanged += (_, e) =>
-        {
-            var props = e.GetCurrentPoint(Panel).Properties;
+            logPress("core",
+                pt.PointerDevice.PointerDeviceType.ToString(),
+                pt.Properties.PointerUpdateKind);
+
+            if (App.PointerMode == "pad" || !bridge.IsActive)
+                return;
+
             if (!bridge.NotifySystemPointerActivity())
                 return;
 
+            syncMousePoint(pt);
+
+            if (App.PointerMode != "system")
+            {
+                try
+                {
+                    coreWin.SetPointerCapture();
+                }
+                catch (Exception ex)
+                {
+                    if (captureErrors++ < 3)
+                        log("V17 capture failed: " + ex.Message);
+                }
+            }
+        };
+
+        coreWin.PointerReleased += (_, e) =>
+        {
+            if (App.PointerMode == "pad" || !bridge.IsActive)
+                return;
+
+            var pt = e.CurrentPoint;
+            syncMousePoint(pt);
+
+            if (mouseButtonMask(pt.Properties) == 0 &&
+                App.PointerMode != "system")
+            {
+                try { coreWin.ReleasePointerCapture(); }
+                catch { }
+            }
+        };
+
+        coreWin.PointerCaptureLost += (_, _) =>
+        {
+            bridge.ReleaseMouseButtons();
+        };
+
+        coreWin.PointerWheelChanged += (_, e) =>
+        {
+            if (App.PointerMode == "pad")
+                return;
+
+            if (!bridge.NotifySystemPointerActivity())
+                return;
+
+            var props = e.CurrentPoint.Properties;
             float notches = props.MouseWheelDelta / 120f;
 
             if (props.IsHorizontalMouseWheel)
@@ -327,49 +424,30 @@ public sealed partial class MainPage : Page
             log($"pointer press via {source}: device {device}, kind {kind}");
     }
 
-    private void postButton(Windows.Foundation.Point pos, PointerUpdateKind kind, bool pressed)
+    private int captureErrors;
+
+    private static int mouseButtonMask(PointerPointProperties props)
     {
-        // Make sure the framework knows where the pointer is before the button changes (e.g. touch or a pointer that jumped).
-        // In hybrid mode the console pointer is hidden and stays put, so its press position is stale (A and the mouse buttons come through it).
-        // The pad / raw mouse already placed the osu! cursor; moving it to the stale position is what made it snap back on every click.
+        int mask = 0;
+
+        if (props.IsLeftButtonPressed)   mask |= 1;
+        if (props.IsMiddleButtonPressed) mask |= 2;
+        if (props.IsRightButtonPressed)  mask |= 4;
+        if (props.IsXButton1Pressed)     mask |= 8;
+        if (props.IsXButton2Pressed)     mask |= 16;
+
+        return mask;
+    }
+
+    private void syncMousePoint(PointerPoint pt)
+    {
         if (App.PointerMode == "system")
-            bridge.PostPointerMove((float)pos.X, (float)pos.Y);
+            bridge.PostPointerMove(
+                (float)pt.Position.X,
+                (float)pt.Position.Y);
 
-        if (pressed)
-        {
-            if (!bridge.NotifySystemPointerActivity())
-                return;
-        }
-        else if (!bridge.AcceptSystemPointerButton)
-            return;
-
-        switch (kind)
-        {
-            case PointerUpdateKind.LeftButtonPressed:
-            case PointerUpdateKind.LeftButtonReleased:
-                bridge.PostPointerButton(0, pressed);
-                break;
-
-            case PointerUpdateKind.MiddleButtonPressed:
-            case PointerUpdateKind.MiddleButtonReleased:
-                bridge.PostPointerButton(1, pressed);
-                break;
-
-            case PointerUpdateKind.RightButtonPressed:
-            case PointerUpdateKind.RightButtonReleased:
-                bridge.PostPointerButton(2, pressed);
-                break;
-
-            case PointerUpdateKind.XButton1Pressed:
-            case PointerUpdateKind.XButton1Released:
-                bridge.PostPointerButton(3, pressed);
-                break;
-
-            case PointerUpdateKind.XButton2Pressed:
-            case PointerUpdateKind.XButton2Released:
-                bridge.PostPointerButton(4, pressed);
-                break;
-        }
+        bridge.SynchronizeMouseButtons(
+            mouseButtonMask(pt.Properties));
     }
 
     private void log(string line)

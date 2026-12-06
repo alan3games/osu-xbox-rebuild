@@ -72,6 +72,15 @@ namespace osu.Game.Rulesets.Catch
                         new KeyBinding(InputKey.Right, CatchAction.MoveRight),
                         new KeyBinding(InputKey.Shift, CatchAction.Dash),
                         new KeyBinding(InputKey.MouseLeft, CatchAction.Dash),
+#if XBOX
+                        // V17: Native Xbox controller bindings.
+                        new KeyBinding(InputKey.JoystickAxis1Negative, CatchAction.MoveLeft),
+                        new KeyBinding(InputKey.JoystickHat1Left, CatchAction.MoveLeft),
+                        new KeyBinding(InputKey.JoystickAxis1Positive, CatchAction.MoveRight),
+                        new KeyBinding(InputKey.JoystickHat1Right, CatchAction.MoveRight),
+                        new KeyBinding(InputKey.Joystick2, CatchAction.Dash),
+                        new KeyBinding(InputKey.Joystick6, CatchAction.Dash),
+#endif
                     };
 
                 case EDITOR_VARIANT:

@@ -97,6 +97,7 @@ namespace osu.Game.Online
             Register<RankedPlayCardItem[]>();
             Register<RankedPlayRoomState>();
             Register<RankedPlayStageCountdown>();
+            Register<TournamentCountdown>();
             Register<RollEvent>();
             Register<RollRequest>();
             Register<ServerShuttingDownCountdown>();
@@ -158,16 +159,56 @@ namespace osu.Game.Online
             object? value,
             MessagePackSerializerOptions options)
         {
-            MessagePackSerializer.Serialize<T>(
-                ref writer, (T)value!, options);
+            try
+            {
+                MessagePackSerializer.Serialize<T>(
+                    ref writer, (T)value!, options);
+            }
+            catch (Exception ex)
+            {
+                osu.Framework.Logging.Logger.Log(
+                    $"V17 MESSAGEPACK WRITE FAILED: {typeof(T).FullName}",
+                    "network");
+
+                for (Exception? cause = ex;
+                     cause != null;
+                     cause = cause.InnerException)
+                {
+                    osu.Framework.Logging.Logger.Log(
+                        $"V17 MESSAGEPACK CAUSE: {cause.GetType().FullName}: {cause.Message}",
+                        "network");
+                }
+
+                throw;
+            }
         }
 
         private static object? Read<T>(
             ref MessagePackReader reader,
             MessagePackSerializerOptions options)
         {
-            return MessagePackSerializer.Deserialize<T>(
-                ref reader, options);
+            try
+            {
+                return MessagePackSerializer.Deserialize<T>(
+                    ref reader, options);
+            }
+            catch (Exception ex)
+            {
+                osu.Framework.Logging.Logger.Log(
+                    $"V17 MESSAGEPACK READ FAILED: {typeof(T).FullName}",
+                    "network");
+
+                for (Exception? cause = ex;
+                     cause != null;
+                     cause = cause.InnerException)
+                {
+                    osu.Framework.Logging.Logger.Log(
+                        $"V17 MESSAGEPACK CAUSE: {cause.GetType().FullName}: {cause.Message}",
+                        "network");
+                }
+
+                throw;
+            }
         }
 
         internal static void Serialize(

@@ -31,7 +31,7 @@ sealed partial class App : Application
                 string mode = System.IO.File.ReadAllText(path).Trim().ToLowerInvariant();
 
                 if (mode == "auto" || mode == "pad" || mode == "system" || mode == "hybrid" || mode == "usb")
-                    PointerMode = mode == "hybrid" ? "auto" : mode;
+                    PointerMode = mode;
                 else if (mode == "compat")
                     PointerMode = "system";
             }

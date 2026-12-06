@@ -18,7 +18,6 @@ namespace osu.Framework.Input.Handlers.Joystick
 
         private UwpGamepadButtons previous;
         private bool previousAnalogActivity;
-        private bool previousPadSelected;
         private readonly Stopwatch clock = Stopwatch.StartNew();
 
         private Vector2 position;
@@ -27,6 +26,13 @@ namespace osu.Framework.Input.Handlers.Joystick
         private bool leftPressed;
         private bool rightPressed;
         private bool menuPressed;
+
+        // V17: Independent trigger hysteresis.
+        private bool leftTriggerActive;
+        private bool rightTriggerActive;
+
+        private const float triggerPress = 0.20f;
+        private const float triggerRelease = 0.10f;
 
         public BindableFloat PointerSpeed { get; }
             = new BindableFloat(1200f)
@@ -181,10 +187,12 @@ namespace osu.Framework.Input.Handlers.Joystick
                 -deadzone(r.RightThumbstickY));
 
             axis(JoystickAxisSource.GamePadLeftTrigger,
-                r.LeftTrigger);
+                filterTrigger(r.LeftTrigger,
+                    ref leftTriggerActive));
 
             axis(JoystickAxisSource.GamePadRightTrigger,
-                r.RightTrigger);
+                filterTrigger(r.RightTrigger,
+                    ref rightTriggerActive));
 
             bool menu = MenuButtonPauses.Value &&
                 (r.Buttons & UwpGamepadButtons.Menu) != 0;
@@ -197,17 +205,8 @@ namespace osu.Framework.Input.Handlers.Joystick
                     new KeyboardKeyInput(Key.Escape, menu));
             }
 
-            bool selected = bridge.PadSelected;
-
-            if (selected != previousPadSelected)
-            {
-                leftPressed = false;
-                rightPressed = false;
-                previousPadSelected = selected;
-            }
-
-            if (!bridge.PadPointerEnabled ||
-                !selected)
+            // V17: Preserve physical button state across pointer changes.
+            if (!bridge.PadPointerEnabled)
             {
                 mouseButton(MouseButton.Left, false, ref leftPressed);
                 mouseButton(MouseButton.Right, false, ref rightPressed);
@@ -263,6 +262,21 @@ namespace osu.Framework.Input.Handlers.Joystick
                     });
         }
 
+        private static float filterTrigger(
+            float value, ref bool active)
+        {
+            if (!float.IsFinite(value))
+                value = 0;
+
+            value = Math.Clamp(value, 0f, 1f);
+
+            active = active
+                ? value > triggerRelease
+                : value >= triggerPress;
+
+            return active ? value : 0f;
+        }
+
         private float deadzone(float value)
         {
             float d = DeadzoneThreshold.Value;
@@ -279,8 +293,18 @@ namespace osu.Framework.Input.Handlers.Joystick
             => Math.Sign(value) *
                 MathF.Pow(Math.Abs(value), PointerCurve.Value);
 
+        // V17: Avoid redundant analog input events.
+        private readonly Dictionary<JoystickAxisSource, float>
+            previousAxes = new();
+
         private void axis(JoystickAxisSource source, float value)
         {
+            if (previousAxes.TryGetValue(source, out float previousValue)
+                && previousValue == value)
+                return;
+
+            previousAxes[source] = value;
+
             PendingInputs.Enqueue(
                 new JoystickAxisInput(
                     new JoystickAxis(source, value)));
@@ -312,8 +336,17 @@ namespace osu.Framework.Input.Handlers.Joystick
             previous = UwpGamepadButtons.None;
             previousAnalogActivity = false;
 
-            for (int i = 0; i < 6; i++)
-                axis((JoystickAxisSource)i, 0);
+            axis(JoystickAxisSource.GamePadLeftStickX, 0);
+            axis(JoystickAxisSource.GamePadLeftStickY, 0);
+            axis(JoystickAxisSource.GamePadRightStickX, 0);
+            axis(JoystickAxisSource.GamePadRightStickY, 0);
+            axis(JoystickAxisSource.GamePadLeftTrigger, 0);
+            axis(JoystickAxisSource.GamePadRightTrigger, 0);
+
+            previousAxes.Clear();
+
+            leftTriggerActive = false;
+            rightTriggerActive = false;
 
             mouseButton(MouseButton.Left, false, ref leftPressed);
             mouseButton(MouseButton.Right, false, ref rightPressed);

@@ -20,7 +20,7 @@ namespace osu.Framework.Graphics.Shaders
         /// A cache-busting mechanism to be used for when the cross-compilation output changes (i.e. a change to the cross-compiler itself), but the input is not affected.
         /// </summary>
         #if XBOX
-        private const int cache_version = 2;
+        private const int cache_version = 3;
 #else
         private const int cache_version = 1;
 #endif
@@ -94,6 +94,21 @@ namespace osu.Framework.Graphics.Shaders
                 if (CacheStorage == null)
                     return false;
 
+#if XBOX
+                lock (save_lock)
+                {
+                    if (!CacheStorage.Exists(filename))
+                        return false;
+
+                    using var stream = CacheStorage.GetStream(filename);
+                    compilation = XboxShaderCache.Read(stream) as T;
+
+                    if (compilation == null)
+                        throw new InvalidDataException("Unexpected shader cache type.");
+
+                    return true;
+                }
+#else
                 string checksum;
                 string data;
 
@@ -119,6 +134,7 @@ namespace osu.Framework.Graphics.Shaders
 
                 compilation = JsonConvert.DeserializeObject<T>(data)!;
                 return true;
+#endif
             }
             catch (Exception e)
             {
@@ -149,6 +165,9 @@ namespace osu.Framework.Graphics.Shaders
                     CacheStorage.Delete(filename);
 
                     using var stream = CacheStorage.CreateFileSafely(filename);
+#if XBOX
+                    XboxShaderCache.Write(stream, compilation);
+#else
                     using var bw = new BinaryWriter(stream);
 
                     string data = JsonConvert.SerializeObject(compilation);
@@ -156,6 +175,7 @@ namespace osu.Framework.Graphics.Shaders
 
                     bw.Write(checksum);
                     bw.Write(data);
+#endif
                 }
                 catch (Exception ex)
                 {

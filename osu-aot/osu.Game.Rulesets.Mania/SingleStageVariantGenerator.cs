@@ -29,11 +29,55 @@ namespace osu.Game.Rulesets.Mania
             }
         }
 
-        public IEnumerable<KeyBinding> GenerateMappings() => new VariantMappingGenerator
+        public IEnumerable<KeyBinding> GenerateMappings()
         {
-            LeftKeys = leftKeys,
-            RightKeys = rightKeys,
-            SpecialKey = InputKey.Space,
-        }.GenerateKeyBindingsFor(variant);
+            var bindings = new VariantMappingGenerator
+            {
+                LeftKeys = leftKeys,
+                RightKeys = rightKeys,
+                SpecialKey = InputKey.Space,
+            }.GenerateKeyBindingsFor(variant);
+
+#if XBOX
+            InputKey[] controller = variant switch
+            {
+                1 => new[] { InputKey.Joystick2 },
+                2 => new[] { InputKey.Joystick5, InputKey.Joystick6 },
+                3 => new[] { InputKey.Joystick5, InputKey.Joystick2, InputKey.Joystick6 },
+                4 => new[] { InputKey.Joystick5, InputKey.JoystickAxis3Positive, InputKey.JoystickAxis6Positive, InputKey.Joystick6 },
+                5 => new[] { InputKey.Joystick5, InputKey.JoystickAxis3Positive, InputKey.Joystick2, InputKey.JoystickAxis6Positive, InputKey.Joystick6 },
+                6 => new[] { InputKey.Joystick5, InputKey.JoystickAxis3Positive, InputKey.Joystick1, InputKey.Joystick3, InputKey.JoystickAxis6Positive, InputKey.Joystick6 },
+                7 => new[] { InputKey.Joystick5, InputKey.JoystickAxis3Positive, InputKey.Joystick1, InputKey.Joystick2, InputKey.Joystick3, InputKey.JoystickAxis6Positive, InputKey.Joystick6 },
+                8 => new[] { InputKey.Joystick5, InputKey.JoystickAxis3Positive, InputKey.Joystick1, InputKey.Joystick4, InputKey.Joystick2, InputKey.Joystick3, InputKey.JoystickAxis6Positive, InputKey.Joystick6 },
+                _ => System.Array.Empty<InputKey>(),
+            };
+
+            if (controller.Length == variant)
+            {
+                var result = new List<KeyBinding>();
+                int index = 0;
+
+                // Preserve both original binding slots.
+                // Append a third slot for Xbox controller input.
+                foreach (var binding in bindings)
+                {
+                    result.Add(binding);
+
+                    if (index % 2 != 0)
+                    {
+                        result.Add(new KeyBinding(
+                            controller[index / 2],
+                            (ManiaAction)(index / 2)));
+                    }
+
+                    index++;
+                }
+
+                return result;
+            }
+#endif
+
+            return bindings;
+        }
     }
 }

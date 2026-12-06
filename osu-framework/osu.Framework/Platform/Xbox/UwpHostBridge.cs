@@ -19,6 +19,31 @@ namespace osu.Framework.Platform.Xbox
         private long lastUsbMovement = -1000;
         private long lastPadActivity = -1000;
         private bool padSelected;
+        private int mouseButtons;
+        private int padButtons;
+
+        private void updateButton(int button, bool pressed, bool controller)
+        {
+            if ((uint)button >= 5)
+                return;
+
+            int mask = 1 << button;
+            int before = mouseButtons | padButtons;
+
+            if (controller)
+                padButtons = pressed
+                    ? padButtons | mask
+                    : padButtons & ~mask;
+            else
+                mouseButtons = pressed
+                    ? mouseButtons | mask
+                    : mouseButtons & ~mask;
+
+            int after = mouseButtons | padButtons;
+
+            if ((before & mask) != (after & mask))
+                PointerButtonChanged?.Invoke(button, (after & mask) != 0);
+        }
 
         public bool AutomaticInput { get; set; }
 
@@ -36,9 +61,7 @@ namespace osu.Framework.Platform.Xbox
             if (!AutomaticInput || padSelected == controller)
                 return;
 
-            for (int i = 0; i < 5; i++)
-                PointerButtonChanged?.Invoke(i, false);
-
+            // V17: Ownership changes must not release physical buttons.
             padSelected = controller;
 
             osu.Framework.Logging.Logger.Log(
@@ -112,9 +135,7 @@ namespace osu.Framework.Platform.Xbox
                     if (!padSelected)
                         return;
                 }
-                else if (Environment.TickCount64 - lastUsbMovement < 350)
-                    return;
-
+                // V17: Independent relative pointer movement.
                 MovePointerRelative(dx, dy);
             }
         }
@@ -153,7 +174,9 @@ namespace osu.Framework.Platform.Xbox
 
         public float RawMouseSensitivity { get; set; } = 1f;
 
-        public bool IsActive { get; private set; } = true;
+        private volatile bool isActive = true;
+
+        public bool IsActive => isActive;
 
         public Size PixelSize
         {
@@ -208,7 +231,32 @@ namespace osu.Framework.Platform.Xbox
 
         public void SetActive(bool active)
         {
-            IsActive = active;
+            lock (pointerLock)
+            {
+                if (isActive == active)
+                    return;
+
+                isActive = active;
+
+                if (!active)
+                {
+                    lastUsbMovement = -1000;
+                    lastPadActivity = -1000;
+                    padSelected = false;
+                    pendingHighSurrogate = (char)0;
+
+                    int held = mouseButtons | padButtons;
+                    mouseButtons = 0;
+                    padButtons = 0;
+
+                    for (int i = 0; i < 5; i++)
+                    {
+                        if ((held & (1 << i)) != 0)
+                            PointerButtonChanged?.Invoke(i, false);
+                    }
+                }
+            }
+
             ActiveChanged?.Invoke(active);
         }
 
@@ -225,6 +273,9 @@ namespace osu.Framework.Platform.Xbox
         {
             lock (pointerLock)
             {
+                if (!IsActive)
+                    return;
+
                 var size = PixelSize;
                 float scale = LogicalDpi / 96f;
 
@@ -248,10 +299,39 @@ namespace osu.Framework.Platform.Xbox
         {
             lock (pointerLock)
             {
-                if (!IsActive || (AutomaticInput && padSelected))
+                if (!IsActive)
                     return;
 
-                PointerButtonChanged?.Invoke(button, pressed);
+                if (pressed && AutomaticInput && padSelected)
+                    return;
+
+                updateButton(button, pressed, false);
+            }
+        }
+
+        public void SynchronizeMouseButtons(int buttons)
+        {
+            lock (pointerLock)
+            {
+                if (!IsActive)
+                    return;
+
+                buttons &= 31;
+
+                if (AutomaticInput && padSelected)
+                    buttons &= mouseButtons;
+
+                for (int i = 0; i < 5; i++)
+                    updateButton(i, (buttons & (1 << i)) != 0, false);
+            }
+        }
+
+        public void ReleaseMouseButtons()
+        {
+            lock (pointerLock)
+            {
+                for (int i = 0; i < 5; i++)
+                    updateButton(i, false, false);
             }
         }
 
@@ -259,11 +339,10 @@ namespace osu.Framework.Platform.Xbox
         {
             lock (pointerLock)
             {
-                if (!IsActive || !PadPointerEnabled ||
-                    (AutomaticInput && !padSelected))
+                if (!IsActive || !PadPointerEnabled)
                     return;
 
-                PointerButtonChanged?.Invoke(button, pressed);
+                updateButton(button, pressed, true);
             }
         }
 

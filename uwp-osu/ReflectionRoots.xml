@@ -3,6 +3,8 @@
        The first-run wizard stores its steps as List<Type>, so the trimmer cannot see the constructors being used. -->
   <assembly fullname="osu.Game">
     <type fullname="osu.Game.Online.API.XboxAPIModConverter" preserve="all" />
+    <!-- V17: MessagePack custom formatter metadata. -->
+    <type fullname="osu.Game.Online.API.ModSettingsDictionaryFormatter" preserve="all" />
     <!-- V15: Preserve HUD transform metadata. -->
     <type fullname="osu.Game.Screens.Play.HUD.ArgonHealthDisplay" preserve="all" />
     <type fullname="osu.Game.Screens.Play.HUD.ArgonHealthDisplayParts.ArgonHealthDisplayBar" preserve="all" />

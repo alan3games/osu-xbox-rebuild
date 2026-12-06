@@ -74,7 +74,12 @@ namespace osu.Game.Online
 
             scheduledPoll = null;
             pollingActive = true;
+#if XBOX
+            Poll().ContinueWith(_ =>
+                Scheduler.Add(pollComplete));
+#else
             Poll().ContinueWith(_ => pollComplete());
+#endif
         }
 
         /// <summary>

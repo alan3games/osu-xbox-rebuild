@@ -26,7 +26,14 @@ namespace osu.Game.Beatmaps
     {
         private readonly Storage storage;
 
+#if XBOX
+        private volatile FileWebRequest? cacheDownloadRequest;
+        private readonly object xboxCacheLock = new object();
+        private Task? xboxCacheTask;
+        private bool xboxCacheDisposed;
+#else
         private FileWebRequest? cacheDownloadRequest;
+#endif
 
         private const string cache_database_name = @"online.db";
 
@@ -130,7 +137,9 @@ namespace osu.Game.Beatmaps
                         if (cacheDownloadRequest != null)
                             return false;
 
+#if !XBOX
                         tryPurgeCache();
+#endif
                         FetchCache();
                         return false;
                 }
@@ -163,13 +172,25 @@ namespace osu.Game.Beatmaps
         }
 
         private SqliteConnection getConnection() =>
+#if XBOX
+            new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = storage.GetFullPath(cache_database_name),
+                Mode = SqliteOpenMode.ReadOnly,
+                Pooling = false
+            }.ToString());
+#else
             new SqliteConnection(string.Concat(@"Data Source=", storage.GetFullPath(@"online.db", true)));
+#endif
 
         /// <summary>
         /// Force an immediate fetch of the latest cache database.
         /// </summary>
         public Task FetchCache()
         {
+#if XBOX
+            return fetchXboxCache();
+#else
             // This is guarded in the local call, but also included as a safety
             // for any incorrect public usage.
             if (DebugUtils.IsNUnitRunning)
@@ -244,7 +265,131 @@ namespace osu.Game.Beatmaps
                     // Prevent throwing unobserved exceptions, as they will be logged from the network request to the log file anyway.
                 }
             });
+#endif
         }
+
+#if XBOX
+        private Task fetchXboxCache()
+        {
+            lock (xboxCacheLock)
+            {
+                if (xboxCacheDisposed || DebugUtils.IsNUnitRunning)
+                    return Task.CompletedTask;
+
+                if (xboxCacheTask != null &&
+                    !xboxCacheTask.IsCompleted)
+                {
+                    log("V17: Reusing active metadata download.");
+                    return xboxCacheTask;
+                }
+
+                string databasePath =
+                    storage.GetFullPath(cache_database_name, true);
+
+                string compressedPath = databasePath + ".bz2";
+                string temporaryPath = databasePath + ".v17.tmp";
+
+                var request = new FileWebRequest(
+                    compressedPath,
+                    $"https://assets.ppy.sh/client-resources/{cache_database_name}.bz2?{DateTimeOffset.UtcNow:yyyyMMdd}");
+
+                cacheDownloadRequest = request;
+
+                xboxCacheTask = Task.Run(async () =>
+                {
+                    try
+                    {
+                        log("V17: Starting metadata cache download.");
+
+                        await request.PerformAsync()
+                            .ConfigureAwait(false);
+
+                        using (var input = File.OpenRead(compressedPath))
+                        using (var output = new FileStream(
+                            temporaryPath,
+                            FileMode.Create,
+                            FileAccess.Write,
+                            FileShare.None))
+                        using (var bz2 = BZip2Stream.Create(
+                            input, CompressionMode.Decompress, false))
+                        {
+                            bz2.CopyTo(output);
+                            output.Flush();
+                        }
+
+                        var builder = new SqliteConnectionStringBuilder
+                        {
+                            DataSource = temporaryPath,
+                            Mode = SqliteOpenMode.ReadOnly,
+                            Pooling = false
+                        };
+
+                        using (var db = new SqliteConnection(
+                            builder.ToString()))
+                        {
+                            db.Open();
+
+                            if (getCacheVersion(db) is not (2 or 3))
+                                throw new InvalidDataException(
+                                    "Unsupported metadata schema.");
+                        }
+
+                        lock (xboxCacheLock)
+                        {
+                            if (xboxCacheDisposed)
+                                return;
+
+                            SqliteConnection.ClearAllPools();
+
+                            File.Move(
+                                temporaryPath,
+                                databasePath,
+                                true);
+                        }
+
+                        log("V17: Metadata cache installed successfully.");
+                    }
+                    catch (Exception ex)
+                    {
+                        log($"V17: Metadata cache refresh failed: {ex}");
+                    }
+                    finally
+                    {
+                        deleteXboxTemporaryFile(compressedPath);
+                        deleteXboxTemporaryFile(temporaryPath);
+
+                        lock (xboxCacheLock)
+                        {
+                            cacheDownloadRequest = null;
+
+                            try
+                            {
+                                request.Dispose();
+                            }
+                            catch (Exception ex)
+                            {
+                                log($"V17: Request cleanup failed: {ex}");
+                            }
+                        }
+                    }
+                });
+
+                return xboxCacheTask;
+            }
+        }
+
+        private static void deleteXboxTemporaryFile(string path)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception ex)
+            {
+                log($"V17: Temporary cache cleanup failed: {ex}");
+            }
+        }
+#endif
 
         public bool IsAtLeastVersion(int version)
         {
@@ -266,7 +411,7 @@ namespace osu.Game.Beatmaps
                 ex.SqliteErrorCode == 5 ||
                 ex.SqliteErrorCode == 6)
             {
-                log($"V16: Metadata cache temporarily unavailable: {ex.Message}");
+                log($"V17: Metadata cache temporarily unavailable: {ex.Message}");
                 return false;
             }
 #endif
@@ -427,7 +572,15 @@ namespace osu.Game.Beatmaps
 
         public void Dispose()
         {
+#if XBOX
+            lock (xboxCacheLock)
+            {
+                xboxCacheDisposed = true;
+                cacheDownloadRequest?.Dispose();
+            }
+#else
             cacheDownloadRequest?.Dispose();
+#endif
         }
     }
 }

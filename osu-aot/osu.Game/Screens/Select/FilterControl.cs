@@ -435,18 +435,36 @@ namespace osu.Game.Screens.Select
             {
                 // Bindings set up intentionally in `LoadAsyncComplete()` rather than `LoadComplete()` as normal
                 // to avoid double-filter on entering song select with the "variant" group mode engaged.
+#if XBOX
+                refreshXboxGroupItems();
+
+                ruleset.BindValueChanged(_ =>
+                    Scheduler.AddOnce(refreshXboxGroupItems));
+
+                configGroupMode.BindValueChanged(_ =>
+                    Scheduler.AddOnce(updateCurrentFromConfig));
+#else
                 ruleset.BindValueChanged(_ =>
                 {
                     updateAvailableItems();
                     updateCurrentFromConfig();
                 }, true);
                 configGroupMode.BindValueChanged(_ => updateCurrentFromConfig());
+#endif
                 Current.BindValueChanged(currentChanged);
 
                 // Ordering important - base call must run *after* the above bindings
                 // because the bindings set up `Items`, and the base call is responsible for calling `GenerateItemText()`.
                 base.LoadAsyncComplete();
             }
+
+#if XBOX
+            private void refreshXboxGroupItems()
+            {
+                updateAvailableItems();
+                updateCurrentFromConfig();
+            }
+#endif
 
             private void updateAvailableItems()
             {

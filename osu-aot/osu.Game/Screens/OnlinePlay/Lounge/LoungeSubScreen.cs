@@ -229,17 +229,37 @@ namespace osu.Game.Screens.OnlinePlay.Lounge
 
             hasListingResults.BindValueChanged(_ => updateLoadingLayer());
 
+#if XBOX
+            filter.BindValueChanged(_ =>
+                Scheduler.AddOnce(refreshXboxRooms));
+#else
             filter.BindValueChanged(_ =>
             {
                 roomListing.Rooms.Clear();
                 RefreshRooms();
             });
+#endif
 
             updateLoadingLayer();
             updateFilter();
         }
 
+#if XBOX
+        private void refreshXboxRooms()
+        {
+            roomListing.Rooms.Clear();
+            RefreshRooms();
+        }
+
         private void onListingReceived(Room[] result)
+        {
+            Scheduler.Add(() => applyListingReceived(result), true);
+        }
+
+        private void applyListingReceived(Room[] result)
+#else
+        private void onListingReceived(Room[] result)
+#endif
         {
             Dictionary<long, Room> localRoomsById = roomListing.Rooms.ToDictionary(r => r.RoomID!.Value);
             Dictionary<long, Room> resultRoomsById = result.ToDictionary(r => r.RoomID!.Value);

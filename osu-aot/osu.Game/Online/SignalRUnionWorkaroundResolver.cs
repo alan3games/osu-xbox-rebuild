@@ -75,6 +75,7 @@ namespace osu.Game.Online
                 [typeof(MatchmakingAvatarActionEvent)] = new TypeRedirectingFormatter<MatchmakingAvatarActionEvent, MatchServerEvent>(),
                 [typeof(RankedPlayRoomState)] = new TypeRedirectingFormatter<RankedPlayRoomState, MatchRoomState>(),
                 [typeof(RankedPlayStageCountdown)] = new TypeRedirectingFormatter<RankedPlayStageCountdown, MultiplayerCountdown>(),
+                [typeof(TournamentCountdown)] = new TypeRedirectingFormatter<TournamentCountdown, MultiplayerCountdown>(),
                 [typeof(RankedPlayCardHandReplayRequest)] = new TypeRedirectingFormatter<RankedPlayCardHandReplayRequest, MatchUserRequest>(),
                 [typeof(RankedPlayCardHandReplayEvent)] = new TypeRedirectingFormatter<RankedPlayCardHandReplayEvent, MatchServerEvent>(),
                 [typeof(MatchUserRequest)] = new TypeRedirectingFormatter<MatchUserRequest, MatchUserRequest>(),
