@@ -27,15 +27,16 @@ internal static unsafe class GameInputNative
         }
     }
 
-    internal static void VerifyInterface(IntPtr instance)
+    internal static bool VerifyInterface(IntPtr instance)
     {
         if (instance == IntPtr.Zero)
         {
             Write("Invalid instance");
-            return;
+            return true;
         }
 
         IntPtr verified = IntPtr.Zero;
+        bool safeToRelease = true;
 
         try
         {
@@ -58,10 +59,14 @@ internal static unsafe class GameInputNative
             if (hr < 0 || verified == IntPtr.Zero)
             {
                 Write("Interface verification failed");
-                return;
+                verified = IntPtr.Zero;
+                return true;
             }
 
             Write("Reference interface supported");
+
+            safeToRelease = false;
+            safeToRelease = GameInputDevices.StartMonitoring(verified);
         }
         catch (Exception ex)
         {
@@ -69,7 +74,7 @@ internal static unsafe class GameInputNative
         }
         finally
         {
-            if (verified != IntPtr.Zero)
+            if (safeToRelease && verified != IntPtr.Zero)
             {
                 IntPtr* table = *(IntPtr**)verified;
 
@@ -81,5 +86,10 @@ internal static unsafe class GameInputNative
                 Write("Probe reference released");
             }
         }
+
+        if (!safeToRelease)
+            Write("Retaining native references for process lifetime");
+
+        return safeToRelease;
     }
 }
