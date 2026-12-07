@@ -314,7 +314,7 @@ Pointer modes are configured through `pointer.txt` in the application's local st
 
 Experimental USB modes do not guarantee physical mouse compatibility.
 
-### 🎯 Current Development Priorities
+### 🎯 V20 Development Roadmap
 
 - [x] Detect the native GameInput library.
 - [x] Detect the GameInputCreate export.
@@ -402,6 +402,57 @@ Experimental USB modes do not guarantee physical mouse compatibility.
 > The V15 section below is retained as a historical development record.
 
 ---
+
+## 📊 V19 — Hardware Testing Report
+
+![Version](https://img.shields.io/badge/Version-V19-blue)
+![Status](https://img.shields.io/badge/Status-Hardware_Tested-orange)
+
+### 📈 Hardware Testing
+
+| Component | Result |
+|:---|:---:|
+| Direct3D 11 | 🟢 Working |
+| XAudio2 | 🟢 Working |
+| Audio stability | 🟡 Further validation |
+| Xbox controller | 🟢 Working |
+| Physical USB mouse | 🔴 Failed |
+| GameInput library detection | 🟢 Passed |
+| GameInputCreate export | 🟢 Passed |
+| GameInput initialization | ⚪ Introduced in V20 |
+| SQLite synchronization | 🟢 Implemented |
+| MessagePack compatibility | 🟡 Further testing |
+| Official multiplayer | 🔴 Unresolved |
+| Official score submission | 🔴 Unavailable |
+
+### 💾 V19 Memory Diagnostics
+
+| Metric | Value |
+|:---|:---:|
+| Initial recorded memory | Pending log verification |
+| Peak recorded memory | Pending log verification |
+| Memory limit | Pending log verification |
+| Peak memory utilization | Pending log verification |
+
+### ⚡ V19 Performance Diagnostics
+
+| Metric | Value |
+|:---|:---:|
+| Average FPS | Pending log verification |
+| Median FPS | Pending log verification |
+| Average frametime | Pending log verification |
+| Audio recovery events | Pending log verification |
+| Performance samples | Pending log verification |
+
+> [!NOTE]
+> V19 hardware results are separate from V20 development.
+> V20 introduces experimental GameInput initialization.
+> Physical USB mouse support remains unresolved.
+
+---
+
+<details>
+<summary>📚 Historical V15 Report & V16 Roadmap</summary>
 
 ## 🚀 V15 — Gameplay, Input & Online Compatibility
 
@@ -561,6 +612,10 @@ No out-of-memory condition was identified in the analyzed audio-related gameplay
 
 > [!NOTE]
 > These results represent hardware testing observations, not an overall stability percentage.
+
+---
+
+</details>
 
 ---
 
