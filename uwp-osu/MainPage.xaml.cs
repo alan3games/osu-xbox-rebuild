@@ -90,8 +90,8 @@ public sealed partial class MainPage : Page
             }
             finally
             {
-                if (gameInputLibrary != library)
-                    System.Runtime.InteropServices.NativeLibrary.Free(library);
+                System.Runtime.InteropServices.NativeLibrary.Free(library);
+                log("V21 GAMEINPUT: Library reference released");
             }
         }
         catch (Exception ex)
@@ -100,38 +100,49 @@ public sealed partial class MainPage : Page
         }
     }
 
-    // V20: Experimental GameInput v0 initialization.
-    private IntPtr gameInputLibrary;
-    private IntPtr gameInputInstance;
-
+    // V21: Temporary native GameInput diagnostic instance.
     private unsafe void initializeGameInput(
         IntPtr library, IntPtr entry)
     {
-        if (gameInputInstance != IntPtr.Zero)
-            return;
-
         IntPtr instance = IntPtr.Zero;
 
         var create =
             (delegate* unmanaged[Stdcall]<IntPtr*, int>)entry;
 
-        log("V20 GAMEINPUT: Calling GameInputCreate");
+        log("V21 GAMEINPUT: Calling GameInputCreate");
 
         int hr = create(&instance);
 
-        log($"V20 GAMEINPUT: HRESULT=0x{unchecked((uint)hr):X8}");
-        log($"V20 GAMEINPUT: InstanceValid={instance != IntPtr.Zero}");
+        log($"V21 GAMEINPUT: HRESULT=0x{unchecked((uint)hr):X8}");
+        log($"V21 GAMEINPUT: InstanceValid={instance != IntPtr.Zero}");
 
-        if (hr >= 0 && instance != IntPtr.Zero)
+        if (hr < 0 || instance == IntPtr.Zero)
         {
-            gameInputLibrary = library;
-            gameInputInstance = instance;
-
-            log("V20 GAMEINPUT: Initialization successful");
+            log("V21 GAMEINPUT: Initialization failed");
+            return;
         }
-        else
+
+        try
         {
-            log("V20 GAMEINPUT: Initialization failed");
+            log("V21 GAMEINPUT: Initialization successful");
+
+            string probePath = Path.Combine(
+                ApplicationData.Current.LocalFolder.Path,
+                "gameinput-probe.txt");
+
+            if (File.Exists(probePath))
+                GameInputNative.VerifyInterface(instance);
+        }
+        finally
+        {
+            IntPtr* table = *(IntPtr**)instance;
+
+            var release =
+                (delegate* unmanaged[Stdcall]
+                    <IntPtr, uint>)table[2];
+
+            release(instance);
+            log("V21 GAMEINPUT: Diagnostic instance released");
         }
     }
 
@@ -166,7 +177,7 @@ public sealed partial class MainPage : Page
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V20 - Initializing";
+        Info.Text = "osu! Xbox V21 Preview 1 - Initializing";
 
         osu.Framework.Logging.XboxLogRotation.Append(statusPath, "\n--- New session ---\n");
         bridge.AutomaticInput = App.PointerMode == "auto";
@@ -802,7 +813,7 @@ public sealed partial class MainPage : Page
                         () =>
                         {
                             Info.Visibility = Visibility.Visible;
-                            Info.Text = "osu! Xbox V20 - Host error:\n"
+                            Info.Text = "osu! Xbox V21 Preview 1 - Host error:\n"
                                 + e.ToString();
                         });
             }
