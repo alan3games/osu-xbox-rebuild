@@ -2,7 +2,7 @@
 
 Work in progress: a port of [osu!](https://github.com/ppy/osu) to Xbox Dev Mode, built as a .NET 10 Native AOT UWP app.
 
-**Status:** experimental. It runs on a console in Dev Mode, but input and stability are still being worked on. Not tested on retail mode (and not expected to work there).
+**Status:** experimental alpha (V20). The port runs on physical Xbox hardware in Dev Mode. USB mouse support, NativeAOT compatibility and online gameplay remain under development. Not tested on retail mode (and not expected to work there).
 
 ## Layout
 
@@ -34,10 +34,12 @@ A full Native AOT build takes roughly 10 to 20 minutes. The package ends up in `
 
 - Physical USB mouse input remains unresolved.
 - Cursor stability requires further hardware testing.
-- Audio mixer exceptions can interrupt gameplay.
+- Audio recovery has been implemented; long-session stability requires further testing.
 - Multiplayer room creation and joining remain unresolved.
-- Shader cache restoration has NativeAOT compatibility issues.
-- See the V15 known issues section for technical details.
+- Binary shader cache restoration requires further regression testing.
+- GameInput initialization is experimental in V20.
+- Official score submission and real-time multiplayer remain unresolved.
+- See the historical V15 section and V20 development notes for technical details.
 
 ## Licence
 
@@ -61,7 +63,7 @@ All original third-party copyright notices and licenses remain applicable.
 
 # 🎮 osu! Xbox — Development Progress
 
-![Version](https://img.shields.io/badge/Version-V15-ff66aa?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-V20-ff66aa?style=for-the-badge)
 ![Status](https://img.shields.io/badge/Status-Experimental-orange?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Xbox-Series_S%2FX-107C10?style=for-the-badge&logo=xbox)
 ![Architecture](https://img.shields.io/badge/Architecture-x64-blue?style=for-the-badge)
@@ -97,20 +99,32 @@ All original third-party copyright notices and licenses remain applicable.
 | V13 | Live imports, JSON compatibility and USB mouse improvements |
 | V14 | Online catalogue and beatmap downloads fixed. NativeAOT JSON and HUD improvements. USB mouse and gameplay stability remain unresolved. |
 | V15 | HUD reflection fixes, pointer improvements and partial gameplay support. Audio mixer and multiplayer serialization issues identified. |
+| V16 | NativeAOT MessagePack protocol, audio recovery, automatic input selection, FPS, frametime and memory diagnostics. |
+| V17 | Controller bindings for multiple rulesets, binary shader cache, keyboard diagnostics and UI synchronization. |
+| V18 | Native USB diagnostics, SQLite synchronization, database integrity checks, MessagePack AOT fixes and ranked play models. |
+| V19 | Static MessagePack formatters, native GameInput library detection and client version diagnostics. |
+| V20 | Experimental native GameInput initialization, HRESULT diagnostics and APPX version 1.0.20.0. |
 
 ## 🧩 Feature Compatibility
 
 | Feature | Status |
 |:---|:---:|
-| Application startup | 🟡 Intermittent issues |
+| Application startup | 🟢 Working in recent tests |
 | Direct3D 11 rendering | 🟢 Working |
 | XAudio2 initialization | 🟢 Working |
-| Music playback | 🟡 Partially working |
-| In-game sound effects | 🟡 Stability issues |
+| Music playback | 🟡 Improved; stability testing |
+| In-game sound effects | 🟡 Audio recovery implemented |
 | Xbox controller | 🟢 Working |
-| USB keyboard | 🟡 Testing |
-| USB mouse movement | 🔴 Broken |
-| USB mouse clicks | 🔴 Unresolved |
+| osu! controller bindings | 🟢 Implemented |
+| osu!taiko controller bindings | 🟡 Implemented; testing |
+| osu!catch controller bindings | 🟡 Implemented; testing |
+| osu!mania controller bindings | 🟡 Implemented; testing |
+| Automatic input selection | 🟡 Implemented; testing |
+| GameInput library detection | 🟢 Confirmed in V19 |
+| GameInput native initialization | 🟡 Experimental in V20 |
+| USB keyboard | 🟡 Functional input; further testing |
+| USB mouse movement | 🔴 GameInput investigation |
+| USB mouse clicks | 🔴 Native backend pending |
 | Cursor stability | 🟡 Testing |
 | Account authentication | 🟢 Working |
 | User profiles | 🟢 Working |
@@ -128,7 +142,7 @@ All original third-party copyright notices and licenses remain applicable.
 | Solo gameplay | 🟡 Partially working |
 | Pause and retry | 🟢 Working |
 | Complete gameplay | ⚪ Pending verification |
-| Results screen | ⚪ Pending V15 verification |
+| Results screen | ⚪ Further verification required |
 | Multiplayer connection | 🟢 Working |
 | Multiplayer room listing | 🟢 Working |
 | Multiplayer room creation | 🔴 Broken |
@@ -136,9 +150,15 @@ All original third-party copyright notices and licenses remain applicable.
 | Multiplayer gameplay | ⚪ Unverified |
 | Real-time spectating | 🟡 Compatibility issues |
 | Official score submission | 🔴 Unavailable |
+| SQLite cache synchronization | 🟢 Implemented |
+| SQLite integrity validation | 🟢 Implemented |
+| NativeAOT MessagePack formatters | 🟡 Compatibility testing |
+| Audio recovery | 🟡 Implemented |
+| FPS and frametime diagnostics | 🟢 Working |
+| Memory monitoring | 🟢 Working |
 | Shader compilation | 🟢 Working |
-| Shader cache restoration | 🔴 Broken |
-| Black screen prevention | 🔴 Unresolved |
+| Shader cache restoration | 🟡 Binary cache implemented |
+| Black screen prevention | 🟡 Startup diagnostics implemented |
 
 ## 🚀 Development Roadmap
 
@@ -154,6 +174,16 @@ All original third-party copyright notices and licenses remain applicable.
 - [x] Manual and live OSZ imports
 - [x] Multiplayer server connection
 - [x] Multiplayer room listing
+- [x] Audio recovery implementation
+- [x] Automatic input selection
+- [x] Controller bindings for multiple rulesets
+- [x] Binary shader cache implementation
+- [x] SQLite synchronization and integrity validation
+- [x] FPS, frametime and memory diagnostics
+- [x] GameInput library detection
+- [ ] Validate GameInput initialization on Xbox
+- [ ] Implement native GameInput mouse backend
+- [ ] Validate physical mouse movement, buttons and wheel
 - [ ] Stable USB mouse support
 - [ ] Stable audio playback
 - [ ] Freeze-free gameplay
@@ -173,10 +203,17 @@ All original third-party copyright notices and licenses remain applicable.
 | Graphics API | Direct3D 11 |
 | Audio API | XAudio2 |
 | Build system | GitHub Actions |
+| Package format | APPX |
+| Package version | 1.0.20.0 |
+| Input APIs | Windows.Gaming.Input / UWP |
+| Experimental input API | GameInput |
+| Database | Realm / SQLite |
+| Network serialization | MessagePack / SignalR |
+| Shader cache | Custom binary cache |
 
 ## ⚠️ Experimental Software
 
-V15 introduces gameplay and input improvements validated on physical Xbox hardware. Audio, USB mouse and multiplayer compatibility remain under development.
+V20 introduces experimental native GameInput initialization. Previous builds introduced audio recovery, controller improvements, binary shader caching, database synchronization and NativeAOT compatibility fixes. Physical USB mouse input and official real-time multiplayer remain unresolved.
 
 This project is an unofficial port and is not affiliated
 with ppy or the official osu! development team.
@@ -193,6 +230,135 @@ Based in part on the original Xbox UWP port by **mareczek1113**.
 
 </div>
 
+
+---
+
+## 🚀 V20 — Native GameInput & Xbox Compatibility
+
+![Version](https://img.shields.io/badge/Version-V20-ff66aa)
+![Status](https://img.shields.io/badge/Status-Experimental_Alpha-orange)
+![Platform](https://img.shields.io/badge/Platform-Xbox_Series_X%7CS-107C10)
+![GameInput](https://img.shields.io/badge/GameInput-Experimental-yellow)
+![DirectX](https://img.shields.io/badge/Graphics-Direct3D_11-purple)
+![Audio](https://img.shields.io/badge/Audio-XAudio2-blue)
+
+> [!WARNING]
+> V20 is an experimental development build.
+> Native GameInput initialization requires hardware validation.
+> Physical USB mouse support is not yet functional.
+
+### 🆕 Development Improvements
+
+#### 🔊 Audio — V16+
+
+- XAudio2 recovery mechanisms.
+- Improved audio diagnostics.
+- Audio mixer stability improvements.
+- Recovery monitoring during gameplay.
+
+#### 🎮 Input — V16–V20
+
+- Automatic controller and mouse input selection.
+- Independent controller and mouse button states.
+- Configurable controller pointer speed and deadzone.
+- Trigger hysteresis and redundant input filtering.
+- Controller bindings for osu!, osu!taiko, osu!catch and osu!mania.
+- Keyboard input diagnostics.
+- Expanded native USB input diagnostics.
+- Experimental GameInput initialization.
+
+#### 🎨 Graphics & Performance
+
+- Direct3D 11 rendering.
+- Binary shader cache implementation.
+- Shader cache integrity validation.
+- FPS and average frametime monitoring.
+- Memory usage and application memory limit monitoring.
+- Frame presentation and freeze diagnostics.
+- Approximately 120 FPS observed in recent hardware diagnostics; performance varies by scene.
+
+#### 💾 Database & Beatmaps
+
+- Shared SQLite metadata download synchronization.
+- Independent temporary files for database downloads.
+- Database integrity validation before replacement.
+- Improved database replacement synchronization.
+- Preserved direct beatmap downloads.
+- Preserved manual and live OSZ imports.
+
+#### 🌐 NativeAOT & Online Compatibility
+
+- Custom MessagePack protocol compatibility improvements.
+- Static generic MessagePack formatters.
+- Additional NativeAOT reflection metadata.
+- Ranked play division models.
+- Client version and hash diagnostics.
+- Online functionality remains subject to official server compatibility and authorization.
+
+### 🖱️ GameInput Development Status
+
+| Component | Status |
+|:---|:---:|
+| GameInput.dll detection | 🟢 Confirmed in V19 |
+| GameInputCreate export detection | 🟢 Confirmed in V19 |
+| Native initialization code | 🟢 Implemented in V20 |
+| HRESULT diagnostics | 🟢 Implemented |
+| Initialization on physical Xbox | 🟡 Pending validation |
+| Native interface verification | 🟡 In progress |
+| Physical mouse movement | 🔴 Unresolved |
+| Physical mouse buttons | 🔴 Unresolved |
+| Mouse wheel | ⚪ Pending |
+| Native reference cleanup | ⚪ Pending |
+
+### ⚙️ Available Pointer Modes
+
+| Mode | Purpose |
+|:---|:---|
+| auto | Automatic input selection (default) |
+| pad | Controller-driven cursor |
+| hybrid | Controller and raw pointer input |
+| system | System pointer |
+| usb | Experimental USB input |
+| usb-native | Experimental native pointer configuration |
+| usb-visible | Experimental visible system pointer |
+| usb-raw-native | Experimental raw input configuration |
+
+Pointer modes are configured through `pointer.txt` in the application's local storage.
+
+Experimental USB modes do not guarantee physical mouse compatibility.
+
+### 🎯 Current Development Priorities
+
+- [x] Detect the native GameInput library.
+- [x] Detect the GameInputCreate export.
+- [x] Implement experimental native initialization.
+- [ ] Validate GameInput initialization on physical Xbox hardware.
+- [ ] Verify the native interface and reference lifecycle.
+- [ ] Implement native mouse movement.
+- [ ] Implement mouse buttons and scrolling.
+- [ ] Validate controller and keyboard compatibility.
+- [ ] Continue performance and stability testing.
+- [ ] Investigate official multiplayer compatibility.
+- [ ] Prepare the first stable beta release.
+
+### 📦 Build Information
+
+| Component | Value |
+|:---|:---|
+| Development version | V20 |
+| APPX version | 1.0.20.0 |
+| Source commit | ac97aaf |
+| Platform | Xbox Series S/X Dev Mode |
+| Architecture | x64 |
+| Runtime | .NET 10 NativeAOT |
+| Graphics | Direct3D 11 |
+| Audio | XAudio2 |
+| CI environment | Windows 2025 / GitHub Actions |
+
+> [!NOTE]
+> Implemented features are not necessarily fully validated.
+> V20 hardware results will be documented after testing.
+> The V15 section below is retained as a historical development record.
 
 ---
 
