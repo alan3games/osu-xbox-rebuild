@@ -220,19 +220,6 @@ with ppy or the official osu! development team.
 
 ---
 
-<div align="center">
-
-### 💻 Port by ACTX
-
-Based in part on the original Xbox UWP port by **mareczek1113**.
-
-
-
-</div>
-
-
----
-
 ## 🚀 V20 — Native GameInput & Xbox Compatibility
 
 ![Version](https://img.shields.io/badge/Version-V20-ff66aa)
