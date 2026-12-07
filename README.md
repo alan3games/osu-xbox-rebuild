@@ -341,6 +341,60 @@ Experimental USB modes do not guarantee physical mouse compatibility.
 - [ ] Investigate official multiplayer compatibility.
 - [ ] Prepare the first stable beta release.
 
+### 📈 V20 Hardware Testing
+
+| Component | Result |
+|:---|:---:|
+| Direct3D 11 | 🟢 Passed in previous builds |
+| Audio initialization | 🟢 Passed |
+| Audio stability | 🟡 Improved; further testing |
+| Xbox controller | 🟢 Passed |
+| USB keyboard | 🟡 Testing |
+| Physical USB mouse | 🔴 Unresolved |
+| GameInput library detection | 🟢 Passed in V19 |
+| GameInputCreate export | 🟢 Passed in V19 |
+| GameInput initialization | ⚪ Pending V20 testing |
+| Online authentication | 🟢 Previously passed |
+| Beatmap downloads | 🟢 Passed |
+| Live OSZ imports | 🟢 Passed |
+| SQLite integrity validation | 🟢 Passed |
+| Solo gameplay | 🟡 Partial |
+| Multiplayer room listing | 🟢 Previously passed |
+| Multiplayer room creation | 🔴 Unresolved |
+| Multiplayer room joining | 🔴 Reported failure |
+| Shader cache restoration | 🟡 Further testing |
+| Complete V20 hardware validation | ⚪ Pending |
+
+### 💾 Memory Diagnostics
+
+| Metric | Value |
+|:---|:---:|
+| Initial recorded memory | Pending V20 testing |
+| Peak recorded memory | Pending V20 testing |
+| Application memory limit | Pending V20 verification |
+| Peak memory utilization | Pending V20 testing |
+| Out-of-memory events | Pending V20 testing |
+
+### ⚡ Performance Diagnostics
+
+| Metric | Value |
+|:---|:---:|
+| Previously observed FPS | Approximately 120 FPS |
+| Average FPS | Pending V20 testing |
+| Median FPS | Pending V20 testing |
+| Average frametime | Pending V20 testing |
+| Maximum frametime | Pending V20 testing |
+| Performance samples | Pending V20 testing |
+| Audio recovery events | Pending V20 testing |
+| Shader cache hits | Pending V20 testing |
+| Shader cache misses | Pending V20 testing |
+| Gameplay freezes | Pending V20 testing |
+
+> [!NOTE]
+> Hardware results marked as passed refer to previous builds unless explicitly identified as V20.
+> These observations do not represent an overall stability percentage.
+> V20 measurements will be updated after hardware testing.
+
 ### 📦 Build Information
 
 | Component | Value |
