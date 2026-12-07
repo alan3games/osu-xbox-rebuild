@@ -407,47 +407,103 @@ Experimental USB modes do not guarantee physical mouse compatibility.
 
 ![Version](https://img.shields.io/badge/Version-V19-blue)
 ![Status](https://img.shields.io/badge/Status-Hardware_Tested-orange)
+![FPS](https://img.shields.io/badge/Median_FPS-120.04-brightgreen)
+![Memory](https://img.shields.io/badge/Peak_RAM-527_MB-blue)
+![Audio](https://img.shields.io/badge/Audio_Recoveries-0-brightgreen)
+![Sessions](https://img.shields.io/badge/Test_Sessions-7-purple)
 
-### 📈 Hardware Testing
+### 📈 V19 Hardware Testing
 
 | Component | Result |
 |:---|:---:|
-| Direct3D 11 | 🟢 Working |
-| XAudio2 | 🟢 Working |
-| Audio stability | 🟡 Further validation |
+| Application startup | 🟢 7/7 initialized |
+| Direct3D 11 | 🟢 7/7 initialized |
+| XAudio2 | 🟢 7/7 initialized |
+| Audio stability | 🟢 No recovery attempts recorded |
 | Xbox controller | 🟢 Working |
+| USB keyboard | 🟡 Further testing |
 | Physical USB mouse | 🔴 Failed |
-| GameInput library detection | 🟢 Passed |
-| GameInputCreate export | 🟢 Passed |
-| GameInput initialization | ⚪ Introduced in V20 |
-| SQLite synchronization | 🟢 Implemented |
-| MessagePack compatibility | 🟡 Further testing |
-| Official multiplayer | 🔴 Unresolved |
-| Official score submission | 🔴 Unavailable |
+| GameInput.dll detection | 🟢 7/7 passed |
+| GameInputCreate export | 🟢 7/7 passed |
+| Native GameInput initialization | ⚪ Introduced in V20 |
+| Shader cache restoration | 🟢 Confirmed |
+| SQLite download synchronization | 🟢 Passed |
+| SQLite database integrity | 🟢 Passed |
+| OSZ import | 🟢 Passed |
+| Live OSZ service | 🟢 Initialized |
+| Online resource downloads | 🟢 Passed |
+| Online authentication | ⚪ Not tested in these sessions |
+| Solo gameplay | 🟡 Further testing |
+| MessagePack NativeAOT | 🟡 Online validation pending |
+| Multiplayer room creation | 🔴 Previously unresolved |
+| Multiplayer room joining | 🔴 Previously unresolved |
+| Official score submission | 🔴 Previously unavailable |
 
 ### 💾 V19 Memory Diagnostics
 
 | Metric | Value |
 |:---|:---:|
-| Initial recorded memory | Pending log verification |
-| Peak recorded memory | Pending log verification |
-| Memory limit | Pending log verification |
-| Peak memory utilization | Pending log verification |
+| First recorded startup memory | 31 MB |
+| Startup memory range | 31–33 MB |
+| Peak recorded memory | 527 MB |
+| Application memory limit | 5120 MB |
+| Peak memory utilization | 10.29% |
+| Remaining memory at peak | 4593 MB |
+| Memory samples | 221 |
+
+![Memory utilization](https://img.shields.io/badge/Memory_Utilization-10.29%25-brightgreen)
 
 ### ⚡ V19 Performance Diagnostics
 
 | Metric | Value |
 |:---|:---:|
-| Average FPS | Pending log verification |
-| Median FPS | Pending log verification |
-| Average frametime | Pending log verification |
-| Audio recovery events | Pending log verification |
-| Performance samples | Pending log verification |
+| Average FPS | 116.85 |
+| Median FPS | 120.04 |
+| Maximum sampled FPS | 120.63 |
+| Minimum sampled FPS | 22.64 |
+| Average frametime | 8.91 ms |
+| Median frametime | 8.33 ms |
+| Maximum sampled average frametime | 44.17 ms |
+| Active performance samples | 205 |
+| Audio diagnostic samples | 228 |
+| Audio recovery attempts | 0 |
+| Hardware test sessions | 7 |
+| Audio sample rate | 48000 Hz |
+| Audio format | Stereo Float32 |
+
+### 📉 Historical Memory Comparison
+
+| Metric | V15 | V19 |
+|:---|:---:|:---:|
+| Peak recorded memory | 1347 MB | 527 MB |
+| Application memory limit | 5120 MB | 5120 MB |
+| Peak memory utilization | 26.3% | 10.29% |
+
+The observed peak memory was 60.88% lower in V19.
+The workloads and test conditions were not identical.
+
+### 🔍 Technical Findings
+
+- GameInput.dll was successfully loaded in all seven sessions.
+- The GameInputCreate export was detected in all seven sessions.
+- Physical USB mouse input remains unresolved.
+- Shader restoration from the binary cache was confirmed.
+- SQLite metadata integrity validation passed.
+- Shared metadata downloads were successfully reused.
+- The OSZ import completed successfully.
+- No audio recovery attempts were recorded.
+- Public online resources were successfully downloaded.
+- Authentication and real-time multiplayer were not validated in these sessions.
+- V19 client version and hash fallback diagnostics were recorded.
 
 > [!NOTE]
-> V19 hardware results are separate from V20 development.
-> V20 introduces experimental GameInput initialization.
-> Physical USB mouse support remains unresolved.
+> These results are based on seven V19 hardware sessions.
+> FPS averages include active startup and loading samples.
+> Inactive performance samples are excluded.
+> Maximum FPS and frametime values represent sampled intervals,
+> not individual frames.
+> The results do not represent an overall stability percentage.
+> V20 native GameInput initialization remains under development.
 
 ---
 
