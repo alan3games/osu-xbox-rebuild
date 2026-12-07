@@ -482,7 +482,7 @@ public sealed partial class MainPage : Page
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V21 Preview 3 - Initializing";
+        Info.Text = "osu! Xbox V21 Preview 4 - Initializing";
 
         osu.Framework.Logging.XboxLogRotation.Append(statusPath, "\n--- New session ---\n");
         bridge.AutomaticInput = App.PointerMode == "auto";
@@ -1183,7 +1183,7 @@ public sealed partial class MainPage : Page
                         () =>
                         {
                             Info.Visibility = Visibility.Visible;
-                            Info.Text = "osu! Xbox V21 Preview 3 - Host error:\n"
+                            Info.Text = "osu! Xbox V21 Preview 4 - Host error:\n"
                                 + e.ToString();
                         });
             }

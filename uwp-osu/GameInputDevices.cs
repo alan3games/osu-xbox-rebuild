@@ -24,6 +24,72 @@ internal static unsafe class GameInputDevices
     private static readonly ConcurrentDictionary<
         (int Kind, IntPtr Device), string> connected = new();
 
+    // V21-4D: Owned native device references.
+    private static readonly object deviceLock = new();
+
+    private static void AddRefDevice(IntPtr device)
+    {
+        IntPtr* table = *(IntPtr**)device;
+        var addRef =
+            (delegate* unmanaged[Stdcall]<
+                IntPtr, uint>)table[1];
+
+        addRef(device);
+    }
+
+    internal static void ReleaseDevice(IntPtr device)
+    {
+        if (device == IntPtr.Zero)
+            return;
+
+        IntPtr* table = *(IntPtr**)device;
+        var release =
+            (delegate* unmanaged[Stdcall]<
+                IntPtr, uint>)table[2];
+
+        release(device);
+    }
+
+    internal static IntPtr[] AcquireDevices(int kind)
+    {
+        lock (deviceLock)
+        {
+            var devices =
+                new System.Collections.Generic.List<IntPtr>();
+
+            try
+            {
+                foreach (var entry in connected)
+                {
+                    if (entry.Key.Kind != kind)
+                        continue;
+
+                    IntPtr device = entry.Key.Device;
+                    AddRefDevice(device);
+
+                    try
+                    {
+                        devices.Add(device);
+                    }
+                    catch
+                    {
+                        ReleaseDevice(device);
+                        throw;
+                    }
+                }
+
+                return devices.ToArray();
+            }
+            catch
+            {
+                foreach (IntPtr device in devices)
+                    ReleaseDevice(device);
+
+                throw;
+            }
+        }
+    }
+
     private static int monitorStarted;
     private static int monitorRegistrations;
     private static long monitorEvents;
@@ -220,22 +286,45 @@ internal static unsafe class GameInputDevices
 
             Interlocked.Increment(ref monitorEvents);
 
-            if (present)
+            lock (deviceLock)
             {
-                if (connected.Count < 64 ||
-                    connected.ContainsKey(key))
+                if (present)
                 {
-                    string identity = ReadDeviceIdentity(device);
-                    connected[key] = identity;
+                    if (connected.Count < 64 ||
+                        connected.ContainsKey(key))
+                    {
+                        string identity =
+                            ReadDeviceIdentity(device);
 
-                    Write($"IDENTITY: Kind={KindName(kind)}, " +
-                          $"Device=0x{device.ToInt64():X}, " +
-                          identity);
+                        if (!connected.ContainsKey(key))
+                        {
+                            AddRefDevice(device);
+
+                            try
+                            {
+                                connected[key] = identity;
+                            }
+                            catch
+                            {
+                                ReleaseDevice(device);
+                                throw;
+                            }
+                        }
+                        else
+                        {
+                            connected[key] = identity;
+                        }
+
+                        Write($"IDENTITY: Kind={KindName(kind)}, " +
+                              $"Device=0x{device.ToInt64():X}, " +
+                              identity);
+                    }
                 }
-            }
-            else
-            {
-                connected.TryRemove(key, out _);
+                else
+                {
+                    if (connected.TryRemove(key, out _))
+                        ReleaseDevice(device);
+                }
             }
 
             Write($"MONITOR: Kind={KindName(kind)}, " +
