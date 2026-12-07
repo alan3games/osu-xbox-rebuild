@@ -51,16 +51,16 @@ public sealed partial class MainPage : Page
         {
             var controllers = RawGameController.RawGameControllers;
 
-            log($"V19 RAW CONTROLLERS: Count={controllers.Count}");
+            log($"V20 RAW CONTROLLERS: Count={controllers.Count}");
 
             foreach (var device in controllers)
             {
-                log($"V19 RAW CONTROLLER: VID={device.HardwareVendorId:X4}, PID={device.HardwareProductId:X4}, Buttons={device.ButtonCount}, Axes={device.AxisCount}, Switches={device.SwitchCount}");
+                log($"V20 RAW CONTROLLER: VID={device.HardwareVendorId:X4}, PID={device.HardwareProductId:X4}, Buttons={device.ButtonCount}, Axes={device.AxisCount}, Switches={device.SwitchCount}");
             }
         }
         catch (Exception ex)
         {
-            log("V19 RAW CONTROLLER FAILED: " + ex);
+            log("V20 RAW CONTROLLER FAILED: " + ex);
         }
 
         try
@@ -71,28 +71,67 @@ public sealed partial class MainPage : Page
                 System.Runtime.InteropServices.DllImportSearchPath.System32,
                 out IntPtr library))
             {
-                log("V19 GAMEINPUT: Library unavailable");
+                log("V20 GAMEINPUT: Library unavailable");
                 return;
             }
 
             try
             {
-                log("V19 GAMEINPUT: Library loaded");
+                log("V20 GAMEINPUT: Library loaded");
 
                 bool available =
                     System.Runtime.InteropServices.NativeLibrary.TryGetExport(
-                        library, "GameInputCreate", out _);
+                        library, "GameInputCreate", out IntPtr entry);
 
-                log($"V19 GAMEINPUT: GameInputCreate={available}");
+                log($"V20 GAMEINPUT: GameInputCreate={available}");
+
+                if (available)
+                    initializeGameInput(library, entry);
             }
             finally
             {
-                System.Runtime.InteropServices.NativeLibrary.Free(library);
+                if (gameInputLibrary != library)
+                    System.Runtime.InteropServices.NativeLibrary.Free(library);
             }
         }
         catch (Exception ex)
         {
-            log("V19 GAMEINPUT FAILED: " + ex);
+            log("V20 GAMEINPUT FAILED: " + ex);
+        }
+    }
+
+    // V20: Experimental GameInput v0 initialization.
+    private IntPtr gameInputLibrary;
+    private IntPtr gameInputInstance;
+
+    private unsafe void initializeGameInput(
+        IntPtr library, IntPtr entry)
+    {
+        if (gameInputInstance != IntPtr.Zero)
+            return;
+
+        IntPtr instance = IntPtr.Zero;
+
+        var create =
+            (delegate* unmanaged[Stdcall]<IntPtr*, int>)entry;
+
+        log("V20 GAMEINPUT: Calling GameInputCreate");
+
+        int hr = create(&instance);
+
+        log($"V20 GAMEINPUT: HRESULT=0x{unchecked((uint)hr):X8}");
+        log($"V20 GAMEINPUT: InstanceValid={instance != IntPtr.Zero}");
+
+        if (hr >= 0 && instance != IntPtr.Zero)
+        {
+            gameInputLibrary = library;
+            gameInputInstance = instance;
+
+            log("V20 GAMEINPUT: Initialization successful");
+        }
+        else
+        {
+            log("V20 GAMEINPUT: Initialization failed");
         }
     }
 
@@ -127,7 +166,7 @@ public sealed partial class MainPage : Page
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V18 - Initializing";
+        Info.Text = "osu! Xbox V20 - Initializing";
 
         osu.Framework.Logging.XboxLogRotation.Append(statusPath, "\n--- New session ---\n");
         bridge.AutomaticInput = App.PointerMode == "auto";
@@ -763,7 +802,7 @@ public sealed partial class MainPage : Page
                         () =>
                         {
                             Info.Visibility = Visibility.Visible;
-                            Info.Text = "osu! Xbox V18 - Host error:\n"
+                            Info.Text = "osu! Xbox V20 - Host error:\n"
                                 + e.ToString();
                         });
             }
