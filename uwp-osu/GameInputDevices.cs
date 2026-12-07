@@ -225,8 +225,12 @@ internal static unsafe class GameInputDevices
                 if (connected.Count < 64 ||
                     connected.ContainsKey(key))
                 {
-                    connected[key] =
-                        ReadDeviceIdentity(device);
+                    string identity = ReadDeviceIdentity(device);
+                    connected[key] = identity;
+
+                    Write($"IDENTITY: Kind={KindName(kind)}, " +
+                          $"Device=0x{device.ToInt64():X}, " +
+                          identity);
                 }
             }
             else

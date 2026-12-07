@@ -28,6 +28,37 @@ public sealed partial class MainPage : Page
     private long actxLastTick;
     private double actxFps;
 
+    // V21-3F.3B: Monitor activation diagnostics.
+    private long actxLastToggleTick = -1000;
+
+    private void requestActxToggle(string source)
+    {
+        long now = Environment.TickCount64;
+
+        log($"ACTX F10: Source={source}, Active={windowActive}, Suspended={appSuspended}");
+
+        if (!windowActive || appSuspended)
+            return;
+
+        if (now - actxLastToggleTick < 150)
+        {
+            log("ACTX F10: Duplicate suppressed");
+            return;
+        }
+
+        actxLastToggleTick = now;
+
+        try
+        {
+            toggleActxMonitor();
+        }
+        catch (Exception ex)
+        {
+            log("ACTX toggle failed: " + ex);
+        }
+    }
+
+
     // V21-3E.1C: Input activity diagnostics.
     private long actxRawPrevious;
     private long actxKeyPrevious;
@@ -135,6 +166,8 @@ public sealed partial class MainPage : Page
         ActxMonitor.Visibility = show
             ? Visibility.Visible
             : Visibility.Collapsed;
+
+        log($"ACTX MONITOR: Visible={show}");
 
         if (!show)
         {
@@ -449,7 +482,7 @@ public sealed partial class MainPage : Page
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V21 Preview 2 - Initializing";
+        Info.Text = "osu! Xbox V21 Preview 3 - Initializing";
 
         osu.Framework.Logging.XboxLogRotation.Append(statusPath, "\n--- New session ---\n");
         bridge.AutomaticInput = App.PointerMode == "auto";
@@ -533,13 +566,60 @@ public sealed partial class MainPage : Page
         // so osu! still sees the press and decides what back means (leaving the app is then only possible through the Guide button).
         try { SystemNavigationManager.GetForCurrentView().BackRequested += (_, e) => e.Handled = true; } catch (Exception ex) { log("back handler failed: " + ex.Message); }
 
+        try
+        {
+            core.Dispatcher.AcceleratorKeyActivated += (_, e) =>
+            {
+                if (e.VirtualKey != VirtualKey.F10)
+                    return;
+
+                if (e.EventType == CoreAcceleratorKeyEventType.KeyDown ||
+                    e.EventType == CoreAcceleratorKeyEventType.SystemKeyDown)
+                {
+                    if (!e.KeyStatus.WasKeyDown)
+                        requestActxToggle("Accelerator");
+                }
+
+                e.Handled = true;
+            };
+
+            log("ACTX: Accelerator route registered");
+        }
+        catch (Exception ex)
+        {
+            log("ACTX: Accelerator registration failed: " + ex.Message);
+        }
+
+        // Optional visual test, disabled by default.
+        try
+        {
+            string monitorFlag = Path.Combine(
+                ApplicationData.Current.LocalFolder.Path,
+                "actx-monitor.txt");
+
+            if (File.Exists(monitorFlag) &&
+                File.ReadAllText(monitorFlag).Trim() == "1")
+            {
+                Loaded += (_, _) =>
+                {
+                    if (ActxMonitor.Visibility != Visibility.Visible)
+                        requestActxToggle("Startup flag");
+                };
+
+                log("ACTX: Startup visibility test enabled");
+            }
+        }
+        catch (Exception ex)
+        {
+            log("ACTX startup flag failed: " + ex.Message);
+        }
+
         core.KeyDown += (_, e) =>
         {
             if (e.VirtualKey == VirtualKey.F10)
             {
-                if (!e.KeyStatus.WasKeyDown &&
-                    windowActive && !appSuspended)
-                    toggleActxMonitor();
+                if (!e.KeyStatus.WasKeyDown)
+                    requestActxToggle("CoreWindow");
 
                 e.Handled = true;
                 return;
@@ -1103,7 +1183,7 @@ public sealed partial class MainPage : Page
                         () =>
                         {
                             Info.Visibility = Visibility.Visible;
-                            Info.Text = "osu! Xbox V21 Preview 2 - Host error:\n"
+                            Info.Text = "osu! Xbox V21 Preview 3 - Host error:\n"
                                 + e.ToString();
                         });
             }

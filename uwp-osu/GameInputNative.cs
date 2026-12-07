@@ -67,6 +67,11 @@ internal static unsafe class GameInputNative
 
             safeToRelease = false;
             safeToRelease = GameInputDevices.StartMonitoring(verified);
+
+            // V21-3G.2A: Diagnostic mouse reader.
+            // Only start while native references are retained.
+            if (!safeToRelease)
+                GameInputMouseReader.Start(verified);
         }
         catch (Exception ex)
         {
