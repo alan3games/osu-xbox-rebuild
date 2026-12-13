@@ -303,6 +303,13 @@ public sealed partial class MainPage : Page
     private long diagnosticPadSamples;
     private long diagnosticPadPrevious;
 
+    // Select the experimental backend by our own edition label, not by publisher identity.
+    private readonly bool experimentalEdition =
+        Windows.ApplicationModel.Package.Current.DisplayName == "osu! Xbox V22 Experimental";
+
+    private bool experimentalMouse => experimentalEdition && App.PointerMode == "auto";
+    private long experimentalCoreMoveStamp;
+
     private bool visibleUsb =>
         App.PointerMode == "usb-native" ||
         App.PointerMode == "usb-visible";
@@ -582,15 +589,15 @@ public sealed partial class MainPage : Page
         var core = Window.Current.CoreWindow;
 
         // Opt-in diagnostic only; no change to gameplay input routing.
-        if (File.Exists(Path.Combine(ApplicationData.Current.LocalFolder.Path, "mouse-diagnostics.txt")))
+        if (experimentalEdition)
         {
             string diagnosticPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "mouse-diagnostics.log");
             long events = 0;
             void record(string message)
             {
                 long n = System.Threading.Interlocked.Increment(ref events);
-                if (n > 20000) return;
-                try { File.AppendAllText(diagnosticPath, DateTime.UtcNow.ToString("O") + " " + message + Environment.NewLine); }
+                if ((message.StartsWith("Core move ") || message.StartsWith("Raw delta ")) && n > 30 && n % 250 != 0) return;
+                try { osu.Framework.Logging.XboxLogRotation.Append(diagnosticPath, DateTime.UtcNow.ToString("O") + " " + message + Environment.NewLine); }
                 catch (Exception ex) { if (n == 1) log("Mouse diagnostic write failed: " + ex.Message); }
             }
             record("START cursor=" + (core.PointerCursor != null));
@@ -716,7 +723,8 @@ public sealed partial class MainPage : Page
             panelMoves++;
             inspectPointer("panel-move", e.GetCurrentPoint(Panel));
 
-            if (App.PointerMode != "system" && !visibleUsb)
+            // Experimental absolute events have a single owner: CoreWindow.
+            if (experimentalMouse || (App.PointerMode != "system" && !visibleUsb))
                 return;
             panelStamp = Environment.TickCount64;
             moveStamp = panelStamp;
@@ -759,6 +767,12 @@ public sealed partial class MainPage : Page
                 if (rawMouse <= 30 || rawMouse % 1000 == 0)
                     log($"V18 RAW: Count={rawMouse}, DX={e.MouseDelta.X}, DY={e.MouseDelta.Y}, PadSamples={Interlocked.Read(ref diagnosticPadSamples)}");
 
+                // Only prefer absolute input while it is actually delivering movement.
+                // The legacy controller edition keeps its existing routing.
+                if (experimentalMouse &&
+                    (!bridge.IsActive || Environment.TickCount64 - experimentalCoreMoveStamp < 100))
+                    return;
+
                 // Visible experimental modes use absolute input.
                 if (visibleUsb)
                     return;
@@ -783,7 +797,13 @@ public sealed partial class MainPage : Page
 
         // Hiding the system pointer (PointerCursor = null) stops its move events on Xbox (build 16: moves 0) but presses and raw mouse movement
         // still arrive, so in "hybrid" mode the raw deltas below drive the osu! cursor.
-        if (App.PointerMode == "auto" ||
+        if (experimentalMouse)
+        {
+            try { coreWin.PointerCursor = new CoreCursor(CoreCursorType.Arrow, 0); }
+            catch (Exception ex) { log("Experimental cursor setup failed: " + ex.Message); }
+            log("V22 Experimental: CoreWindow absolute + relative fallback enabled");
+        }
+        else if (App.PointerMode == "auto" ||
             App.PointerMode == "hybrid" ||
             App.PointerMode == "usb")
         {
@@ -794,12 +814,16 @@ public sealed partial class MainPage : Page
             coreMoves++;
             inspectPointer("core-move", e.CurrentPoint);
 
-            if (App.PointerMode != "system" && !visibleUsb)
+            if (!experimentalMouse && App.PointerMode != "system" && !visibleUsb)
+                return;
+            if (experimentalMouse && !bridge.IsActive)
                 return;
             moveStamp = Environment.TickCount64;
+            if (experimentalMouse)
+                experimentalCoreMoveStamp = moveStamp;
             rawX = e.CurrentPoint.Position.X;
             rawY = e.CurrentPoint.Position.Y;
-            if (Environment.TickCount64 - panelStamp < 500) return;
+            if (!experimentalMouse && Environment.TickCount64 - panelStamp < 500) return;
             var pt = e.CurrentPoint;
             bridge.PostPointerMove((float)pt.Position.X, (float)pt.Position.Y);
         };
@@ -1036,7 +1060,7 @@ public sealed partial class MainPage : Page
 
     private void syncMousePoint(PointerPoint pt)
     {
-        if (App.PointerMode == "system" || visibleUsb)
+        if (experimentalMouse || App.PointerMode == "system" || visibleUsb)
             bridge.PostPointerMove(
                 (float)pt.Position.X,
                 (float)pt.Position.Y);
