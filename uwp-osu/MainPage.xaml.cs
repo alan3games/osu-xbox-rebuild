@@ -308,6 +308,7 @@ public sealed partial class MainPage : Page
         Windows.ApplicationModel.Package.Current.DisplayName == "osu! Xbox V22 Experimental";
 
     private bool experimentalMouse => experimentalEdition && App.PointerMode == "auto";
+    private bool experimentalNativeMouse => experimentalEdition && App.PointerMode == "usb-raw-native";
     private long experimentalCoreMoveStamp;
 
     private bool visibleUsb =>
@@ -322,8 +323,8 @@ public sealed partial class MainPage : Page
                 ApplicationData.Current.LocalFolder.Path,
                 "gameinput-probe.txt");
 
-            if (!File.Exists(flag) ||
-                File.ReadAllText(flag).Trim() != "1")
+            if (!experimentalNativeMouse && (!File.Exists(flag) ||
+                File.ReadAllText(flag).Trim() != "1"))
             {
                 log("V22 GAMEINPUT: Diagnostics disabled");
                 return;
@@ -447,7 +448,11 @@ public sealed partial class MainPage : Page
                 ApplicationData.Current.LocalFolder.Path,
                 "gameinput-probe.txt");
 
-            if (File.Exists(probePath) &&
+            if (experimentalNativeMouse)
+            {
+                runExperimentalNativeMouse(instance);
+            }
+            else if (File.Exists(probePath) &&
                 File.ReadAllText(probePath).Trim() == "1")
             {
                 safeToRelease = false;
@@ -474,6 +479,139 @@ public sealed partial class MainPage : Page
         }
 
         return safeToRelease;
+    }
+
+    // Dedicated experimental route: the worker owns the native references until it exits.
+    // Do not combine polling with the diagnostic callback or other mouse input sources.
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit, Size = 40)]
+    private struct ExperimentalNativeMouseState
+    {
+        [System.Runtime.InteropServices.FieldOffset(0)] public uint Buttons;
+        [System.Runtime.InteropServices.FieldOffset(8)] public long X;
+        [System.Runtime.InteropServices.FieldOffset(16)] public long Y;
+        [System.Runtime.InteropServices.FieldOffset(24)] public long WheelX;
+        [System.Runtime.InteropServices.FieldOffset(32)] public long WheelY;
+    }
+
+    private static unsafe void releaseExperimentalReference(IntPtr reference)
+    {
+        if (reference == IntPtr.Zero) return;
+        IntPtr* table = *(IntPtr**)reference;
+        ((delegate* unmanaged[Stdcall]<IntPtr, uint>)table[2])(reference);
+    }
+
+    private unsafe void runExperimentalNativeMouse(IntPtr instance)
+    {
+        const int mouseKind = 0x20;
+        IntPtr input = IntPtr.Zero;
+        Guid inputId = new Guid("11BE2A7E-4254-445A-9C09-FFC40F006918");
+        Guid readingId = new Guid("2156947A-E1FA-4DE0-A30B-D812931DBD8D");
+        string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, "native-mouse.log");
+
+        void nativeLog(string message)
+        {
+            try { osu.Framework.Logging.XboxLogRotation.Append(path, $"{DateTime.Now:HH:mm:ss.fff} V22 NATIVE ROUTE {message}\n"); }
+            catch { }
+        }
+
+        ExperimentalNativeMouseState previous = default;
+        bool baseline = false;
+        long delivered = 0, samples = 0, failures = 0;
+        long summary = Environment.TickCount64;
+        try
+        {
+            IntPtr* initialTable = *(IntPtr**)instance;
+            int qhr = ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)initialTable[0])(instance, &inputId, &input);
+            nativeLog($"Interface HR=0x{unchecked((uint)qhr):X8}");
+            if (qhr < 0 || input == IntPtr.Zero) return;
+
+            IntPtr* table = *(IntPtr**)input;
+            var current = (delegate* unmanaged[Stdcall]<IntPtr, int, IntPtr, IntPtr*, int>)table[4];
+            nativeLog("START exclusive GameInput polling; UWP forwarding disabled");
+            while (true)
+            {
+                if (!bridge.IsActive)
+                {
+                    baseline = false;
+                    Thread.Sleep(50);
+                    continue;
+                }
+
+                IntPtr reading = IntPtr.Zero;
+                IntPtr verified = IntPtr.Zero;
+                bool valid = false;
+                try
+                {
+                    int hr = current(input, mouseKind, IntPtr.Zero, &reading);
+                    if (hr >= 0 && reading != IntPtr.Zero)
+                    {
+                        IntPtr* rt = *(IntPtr**)reading;
+                        int rh = ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)rt[0])(reading, &readingId, &verified);
+                        if (rh >= 0 && verified != IntPtr.Zero)
+                        {
+                            IntPtr* vt = *(IntPtr**)verified;
+                            ExperimentalNativeMouseState state = default;
+                            if (((delegate* unmanaged[Stdcall]<IntPtr, ExperimentalNativeMouseState*, byte>)vt[16])(verified, &state) != 0)
+                            {
+                                valid = true;
+                                samples++;
+                                if (baseline && bridge.IsActive)
+                                {
+                                    long dx = state.X - previous.X, dy = state.Y - previous.Y;
+                                    long wx = state.WheelX - previous.WheelX, wy = state.WheelY - previous.WheelY;
+                                    if (dx != 0 || dy != 0 || wx != 0 || wy != 0 || state.Buttons != previous.Buttons)
+                                    {
+                                        // Guard against discontinuities after device changes.
+                                        if (Math.Abs((double)dx) <= 32768 && Math.Abs((double)dy) <= 32768 &&
+                                            Math.Abs((double)wx) <= 32768 && Math.Abs((double)wy) <= 32768)
+                                        {
+                                            bridge.MoveUsbPointerRelative(dx * bridge.RawMouseSensitivity, dy * bridge.RawMouseSensitivity);
+                                            // GameInput L/R/M bits -> bridge L/M/R bits.
+                                            int buttons = (int)((state.Buttons & 25u) | ((state.Buttons & 2u) << 1) | ((state.Buttons & 4u) >> 1));
+                                            bridge.SynchronizeMouseButtons(buttons);
+                                            if ((wx != 0 || wy != 0) && bridge.IsActive)
+                                                bridge.PostPointerWheel(wx / 120f, wy / 120f, true);
+                                            delivered++;
+                                            if (delivered <= 30 || delivered % 250 == 0 || state.Buttons != previous.Buttons)
+                                                nativeLog($"DELIVERED #{delivered} DX={dx} DY={dy} Buttons={buttons} Wheel={wx},{wy}");
+                                        }
+                                        else
+                                            bridge.ReleaseMouseButtons();
+                                    }
+                                }
+                                previous = state;
+                                baseline = bridge.IsActive;
+                            }
+                        }
+                    }
+                    if (!valid)
+                    {
+                        failures++;
+                        if (baseline) bridge.ReleaseMouseButtons();
+                        baseline = false;
+                    }
+                }
+                finally
+                {
+                    releaseExperimentalReference(verified);
+                    releaseExperimentalReference(reading);
+                }
+
+                long now = Environment.TickCount64;
+                if (now - summary >= 2000)
+                {
+                    nativeLog($"SUMMARY Samples={samples} Delivered={delivered} Failures={failures}");
+                    summary = now;
+                }
+                Thread.Sleep(4);
+            }
+        }
+        catch (Exception ex) { nativeLog("STOP " + ex); }
+        finally
+        {
+            bridge.ReleaseMouseButtons();
+            releaseExperimentalReference(input);
+        }
     }
 
     private void inspectMouseDevices()
@@ -767,6 +905,9 @@ public sealed partial class MainPage : Page
                 if (rawMouse <= 30 || rawMouse % 1000 == 0)
                     log($"V18 RAW: Count={rawMouse}, DX={e.MouseDelta.X}, DY={e.MouseDelta.Y}, PadSamples={Interlocked.Read(ref diagnosticPadSamples)}");
 
+                if (experimentalNativeMouse)
+                    return;
+
                 // Only prefer absolute input while it is actually delivering movement.
                 // The legacy controller edition keeps its existing routing.
                 if (experimentalMouse &&
@@ -797,7 +938,13 @@ public sealed partial class MainPage : Page
 
         // Hiding the system pointer (PointerCursor = null) stops its move events on Xbox (build 16: moves 0) but presses and raw mouse movement
         // still arrive, so in "hybrid" mode the raw deltas below drive the osu! cursor.
-        if (experimentalMouse)
+        if (experimentalNativeMouse)
+        {
+            try { coreWin.PointerCursor = null; }
+            catch (Exception ex) { log("Native route cursor setup failed: " + ex.Message); }
+            log("V22 Experimental: exclusive GameInput route selected");
+        }
+        else if (experimentalMouse)
         {
             try { coreWin.PointerCursor = new CoreCursor(CoreCursorType.Arrow, 0); }
             catch (Exception ex) { log("Experimental cursor setup failed: " + ex.Message); }
@@ -837,7 +984,7 @@ public sealed partial class MainPage : Page
                 pt.PointerDevice.PointerDeviceType.ToString(),
                 pt.Properties.PointerUpdateKind);
 
-            if (App.PointerMode == "pad" || !bridge.IsActive)
+            if (experimentalNativeMouse || App.PointerMode == "pad" || !bridge.IsActive)
                 return;
 
             if (!bridge.NotifySystemPointerActivity())
@@ -861,7 +1008,7 @@ public sealed partial class MainPage : Page
 
         coreWin.PointerReleased += (_, e) =>
         {
-            if (App.PointerMode == "pad" || !bridge.IsActive)
+            if (experimentalNativeMouse || App.PointerMode == "pad" || !bridge.IsActive)
                 return;
 
             var pt = e.CurrentPoint;
@@ -877,12 +1024,12 @@ public sealed partial class MainPage : Page
 
         coreWin.PointerCaptureLost += (_, _) =>
         {
-            bridge.ReleaseMouseButtons();
+            if (!experimentalNativeMouse) bridge.ReleaseMouseButtons();
         };
 
         coreWin.PointerWheelChanged += (_, e) =>
         {
-            if (App.PointerMode == "pad")
+            if (experimentalNativeMouse || App.PointerMode == "pad")
                 return;
 
             if (!bridge.NotifySystemPointerActivity())
