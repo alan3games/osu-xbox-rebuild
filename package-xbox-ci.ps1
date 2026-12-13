@@ -92,7 +92,7 @@ $manifest = $manifest.Replace(
 
 $manifest = $manifest.Replace(
     'Version="1.0.0.0"',
-    'Version="1.0.18.0" ProcessorArchitecture="x64"'
+    'Version="1.0.22.0" ProcessorArchitecture="x64"'
 )
 
 $manifest | Set-Content `
@@ -118,31 +118,104 @@ Export-Certificate `
     -FilePath "$out\OsuXboxDev.cer" |
     Out-Null
 
-Write-Host "Packing APPX..."
 
-& "$tools\makeappx.exe" pack `
-    /d $layout `
-    /p "$out\UwpOsu.appx" `
-    /o
+# V22 dual package infrastructure.
+$editions = @(
+    @{
+        Folder = "Normal"
+        Identity = "OsuXboxUwpOsu"
+        DisplayName = "osu! Xbox V22"
+        File = "osu-Xbox-V22-Controller-x64.appx"
+        Experimental = $false
+    },
+    @{
+        Folder = "Experimental"
+        Identity = "ACTX.OsuXbox.Edge"
+        DisplayName = "osu! Xbox V22 Experimental"
+        File = "osu-Xbox-V22-Edge-Experimental-x64.appx"
+        Experimental = $true
+    }
+)
 
-if ($LASTEXITCODE -ne 0) {
-    throw "APPX packaging failed"
+$baseManifest = $manifest
+
+foreach ($edition in $editions) {
+    Write-Host "===== $($edition.Folder) EDITION ====="
+
+    $editionOut = Join-Path $out $edition.Folder
+
+    New-Item -ItemType Directory `
+        -Path $editionOut -Force | Out-Null
+
+    $editionManifest = $baseManifest.Replace(
+        'Name="OsuXboxUwpOsu"',
+        ('Name="' + $edition.Identity + '"')
+    )
+
+    $editionManifest = $editionManifest.Replace(
+        'osu! (Xbox)',
+        $edition.DisplayName
+    )
+
+    if ($edition.Experimental) {
+        $editionManifest = $editionManifest.Replace(
+            '04985feb-adb1-4ba5-b20f-0e3d779c9a20',
+            '70e445a8-b2b7-4b52-99b5-ae783f9186b1'
+        )
+    }
+
+    $editionManifest | Set-Content `
+        "$layout\AppxManifest.xml" -Encoding UTF8
+
+    $packagePath = Join-Path $editionOut $edition.File
+
+    & "$tools\makeappx.exe" pack `
+        /d $layout `
+        /p $packagePath `
+        /o
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "APPX packaging failed: $($edition.Folder)"
+    }
+
+    & "$tools\signtool.exe" sign `
+        /fd SHA256 `
+        /sha1 $cert.Thumbprint `
+        /s My `
+        $packagePath
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "APPX signing failed: $($edition.Folder)"
+    }
+
+
+    Write-Host "Verifying APPX signature..."
+
+    & "$tools\signtool.exe" verify `
+        /pa `
+        /v `
+        $packagePath
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "APPX signature verification failed: $($edition.Folder)"
+    }
+
+    Get-FileHash "$layout\UwpOsu.exe" -Algorithm SHA256 |
+        Format-List |
+        Out-File "$editionOut\Executable-SHA256.txt"
+
+    Copy-Item "$out\OsuXboxDev.cer" `
+        "$editionOut\OsuXboxDev.cer" -Force
+
+    Get-FileHash $packagePath -Algorithm SHA256 |
+        Format-List |
+        Out-File "$editionOut\SHA256.txt"
+
+    Write-Host "Package completed: $packagePath"
 }
 
-Write-Host "Signing APPX..."
-
-& "$tools\signtool.exe" sign `
-    /fd SHA256 `
-    /sha1 $cert.Thumbprint `
-    /s My `
-    "$out\UwpOsu.appx"
-
-if ($LASTEXITCODE -ne 0) {
-    throw "APPX signing failed"
-}
-
-Get-ChildItem $out |
+Get-ChildItem $out -Recurse -File |
     Select-Object Name,Length |
     Format-Table
 
-Write-Host "XBOX PACKAGE COMPLETED"
+Write-Host "V22 DUAL PACKAGE COMPLETED"
