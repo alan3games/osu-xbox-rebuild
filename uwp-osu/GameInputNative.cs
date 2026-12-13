@@ -20,7 +20,7 @@ internal static unsafe class GameInputNative
         {
             osu.Framework.Logging.XboxLogRotation.Append(
                 LogPath,
-                $"{DateTime.Now:HH:mm:ss.fff} V21 {message}\n");
+                $"{DateTime.Now:HH:mm:ss.fff} V22 {message}\n");
         }
         catch
         {

@@ -214,7 +214,7 @@ internal static unsafe class GameInputDevices
 
             osu.Framework.Logging.XboxLogRotation.Append(
                 path,
-                $"{DateTime.Now:HH:mm:ss.fff} V21 {message}\n");
+                $"{DateTime.Now:HH:mm:ss.fff} V22 {message}\n");
         }
         catch
         {

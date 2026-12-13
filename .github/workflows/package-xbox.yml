@@ -2,9 +2,14 @@ name: Package osu Xbox APPX
 
 on:
   workflow_dispatch:
+  push:
+    branches: [v22-recovery]
+    paths: ['.github/workflows/package-xbox.yml']
 
 jobs:
   package:
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'CI: launch V22 Preview 2 once'
     runs-on: windows-2025
     timeout-minutes: 120
 
@@ -28,11 +33,18 @@ jobs:
         shell: pwsh
         run: ./package-xbox-ci.ps1
 
-      - name: Upload Xbox APPX
+      - name: Upload Normal Edition
         uses: actions/upload-artifact@v4
         with:
-          name: osu-Xbox-UWP-x64
-          path: xbox-output/
+          name: osu-Xbox-V22-Controller-x64
+          path: xbox-output/Normal/
+          if-no-files-found: error
+
+      - name: Upload Experimental Edition
+        uses: actions/upload-artifact@v4
+        with:
+          name: osu-Xbox-V22-Edge-Experimental-x64
+          path: xbox-output/Experimental/
           if-no-files-found: error
 
       - name: Upload NativeAOT diagnostics

@@ -131,4 +131,4 @@ Community development preview — not a retail Xbox release.
 
 ## 📚 Earlier development notes
 
-[Previous README and historical compatibility notes](https://github.com/alan3games/osu-xbox-rebuild/blob/fd5735b/README.md).
+[Previous README and historical compatibility notes](https://github.com/alan3games/osu-xbox-rebuild/blob/5982aa549da77465ead1df7229629790f32b2ed3/README.md).
