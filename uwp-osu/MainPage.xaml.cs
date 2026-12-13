@@ -581,6 +581,43 @@ public sealed partial class MainPage : Page
     {
         var core = Window.Current.CoreWindow;
 
+        // Opt-in diagnostic only; no change to gameplay input routing.
+        if (File.Exists(Path.Combine(ApplicationData.Current.LocalFolder.Path, "mouse-diagnostics.txt")))
+        {
+            string diagnosticPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "mouse-diagnostics.log");
+            long events = 0;
+            void record(string message)
+            {
+                long n = System.Threading.Interlocked.Increment(ref events);
+                if (n > 20000) return;
+                try { File.AppendAllText(diagnosticPath, DateTime.UtcNow.ToString("O") + " " + message + Environment.NewLine); }
+                catch (Exception ex) { if (n == 1) log("Mouse diagnostic write failed: " + ex.Message); }
+            }
+            record("START cursor=" + (core.PointerCursor != null));
+            core.PointerMoved += (_, e) => record("Core move " + e.CurrentPoint.Position);
+            core.PointerPressed += (_, e) => record("Core press " + e.CurrentPoint.Properties.PointerUpdateKind);
+            core.PointerReleased += (_, e) => record("Core release " + e.CurrentPoint.Properties.PointerUpdateKind);
+            core.PointerWheelChanged += (_, e) => record("Core wheel " + e.CurrentPoint.Properties.MouseWheelDelta);
+            try
+            {
+                var diagnosticMouse = Windows.Devices.Input.MouseDevice.GetForCurrentView();
+                if (diagnosticMouse != null)
+                    diagnosticMouse.MouseMoved += (_, e) => record("Raw delta " + e.MouseDelta.X + "," + e.MouseDelta.Y);
+            }
+            catch (Exception ex) { record("Raw unavailable " + ex.Message); }
+            core.KeyDown += (_, e) =>
+            {
+                if (e.VirtualKey != VirtualKey.F8 || e.KeyStatus.WasKeyDown) return;
+                try
+                {
+                    core.PointerCursor = core.PointerCursor == null ? new CoreCursor(CoreCursorType.Arrow, 0) : null;
+                    record("Cursor visible=" + (core.PointerCursor != null));
+                }
+                catch (Exception ex) { record("Cursor error " + ex.Message); }
+            };
+        }
+
+
         // B is the system "back" on Xbox and closes the app unless the request is handled. The framework reads B straight from the pad,
         // so osu! still sees the press and decides what back means (leaving the app is then only possible through the Guide button).
         try { SystemNavigationManager.GetForCurrentView().BackRequested += (_, e) => e.Handled = true; } catch (Exception ex) { log("back handler failed: " + ex.Message); }
