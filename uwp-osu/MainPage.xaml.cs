@@ -254,7 +254,8 @@ public sealed partial class MainPage : Page
                 $"Mouse: {mouse}\n" +
                 $"Keyboard: {keyboard}\n" +
                 $"Gamepads: {pads}\n" +
-                inputActivity;
+                inputActivity + "\n" +
+                GameInputDevices.MonitorSnapshot();
         }
         catch (Exception ex)
         {
@@ -282,6 +283,7 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private int nativeProbeStarted;
     private bool started;
     private bool windowActive = true;
     private bool appSuspended;
@@ -304,6 +306,168 @@ public sealed partial class MainPage : Page
     private bool visibleUsb =>
         App.PointerMode == "usb-native" ||
         App.PointerMode == "usb-visible";
+
+    private void inspectNativeInput()
+    {
+        try
+        {
+            string flag = Path.Combine(
+                ApplicationData.Current.LocalFolder.Path,
+                "gameinput-probe.txt");
+
+            if (!File.Exists(flag) ||
+                File.ReadAllText(flag).Trim() != "1")
+            {
+                log("V22 GAMEINPUT: Diagnostics disabled");
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            log("V22 GAMEINPUT: Flag error: " + ex.Message);
+            return;
+        }
+
+
+        try
+        {
+            var controllers = RawGameController.RawGameControllers;
+
+            log($"V22 RAW CONTROLLERS: Count={controllers.Count}");
+
+            foreach (var device in controllers)
+            {
+                log($"V22 RAW CONTROLLER: VID={device.HardwareVendorId:X4}, PID={device.HardwareProductId:X4}, Buttons={device.ButtonCount}, Axes={device.AxisCount}, Switches={device.SwitchCount}");
+            }
+        }
+        catch (Exception ex)
+        {
+            log("V22 RAW CONTROLLER FAILED: " + ex);
+        }
+
+        if (Interlocked.Exchange(ref nativeProbeStarted, 1) != 0)
+            return;
+
+        var worker = new Thread(runGameInputProbe)
+        {
+            IsBackground = true,
+            Name = "GameInput Diagnostics"
+        };
+
+        worker.Start();
+    }
+
+    private void runGameInputProbe()
+    {
+        try
+        {
+            if (!System.Runtime.InteropServices.NativeLibrary.TryLoad(
+                "GameInput.dll",
+                typeof(MainPage).Assembly,
+                System.Runtime.InteropServices.DllImportSearchPath.System32,
+                out IntPtr library))
+            {
+                log("V22 GAMEINPUT: Library unavailable");
+                return;
+            }
+
+            bool safeToUnload = true;
+
+            try
+            {
+                log("V22 GAMEINPUT: Library loaded");
+
+                bool available =
+                    System.Runtime.InteropServices.NativeLibrary.TryGetExport(
+                        library, "GameInputCreate", out IntPtr entry);
+
+                log($"V22 GAMEINPUT: GameInputCreate={available}");
+
+                if (available)
+                {
+                    safeToUnload = false;
+                    safeToUnload = initializeGameInput(library, entry);
+                }
+            }
+            finally
+            {
+                if (safeToUnload)
+                {
+                    System.Runtime.InteropServices.NativeLibrary.Free(library);
+                    log("V22 GAMEINPUT: Library reference released");
+                }
+                else
+                {
+                    log("V22 GAMEINPUT: Library retained for process lifetime");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            log("V22 GAMEINPUT FAILED: " + ex);
+        }
+    }
+
+    // V21: Temporary native GameInput diagnostic instance.
+    private unsafe bool initializeGameInput(
+        IntPtr library, IntPtr entry)
+    {
+        IntPtr instance = IntPtr.Zero;
+
+        var create =
+            (delegate* unmanaged[Stdcall]<IntPtr*, int>)entry;
+
+        log("V22 GAMEINPUT: Calling GameInputCreate");
+
+        int hr = create(&instance);
+
+        log($"V22 GAMEINPUT: HRESULT=0x{unchecked((uint)hr):X8}");
+        log($"V22 GAMEINPUT: InstanceValid={instance != IntPtr.Zero}");
+
+        if (hr < 0 || instance == IntPtr.Zero)
+        {
+            log("V22 GAMEINPUT: Initialization failed");
+            return true;
+        }
+
+        bool safeToRelease = true;
+
+        try
+        {
+            log("V22 GAMEINPUT: Initialization successful");
+
+            string probePath = Path.Combine(
+                ApplicationData.Current.LocalFolder.Path,
+                "gameinput-probe.txt");
+
+            if (File.Exists(probePath) &&
+                File.ReadAllText(probePath).Trim() == "1")
+            {
+                safeToRelease = false;
+                safeToRelease = GameInputNative.VerifyInterface(instance);
+            }
+        }
+        finally
+        {
+            IntPtr* table = *(IntPtr**)instance;
+
+            var release =
+                (delegate* unmanaged[Stdcall]
+                    <IntPtr, uint>)table[2];
+
+            if (safeToRelease)
+            {
+                release(instance);
+                log("V22 GAMEINPUT: Diagnostic instance released");
+            }
+            else
+            {
+                log("V22 GAMEINPUT: Instance retained for process lifetime");
+            }
+        }
+
+        return safeToRelease;
+    }
 
     private void inspectMouseDevices()
     {
@@ -382,6 +546,7 @@ public sealed partial class MainPage : Page
 
         log($"V18 EMULATION: Mode={App.PointerMode}, Policy={Application.Current.RequiresPointerMode}");
         inspectMouseDevices();
+        inspectNativeInput();
         wireInput();
     }
 
