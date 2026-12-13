@@ -21,6 +21,267 @@ public sealed partial class MainPage : Page
 {
     private readonly UwpHostBridge bridge = new UwpHostBridge();
     private readonly string statusPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "status.txt");
+    // V21-3E.1A: ACTX monitor.
+    private DispatcherTimer? actxTimer;
+    private long actxLastFrames;
+    private long actxLastTick;
+    private double actxFps;
+
+    // V21-3F.3B: Monitor activation diagnostics.
+    private long actxLastToggleTick = -1000;
+
+    private void requestActxToggle(string source)
+    {
+        long now = Environment.TickCount64;
+
+        log($"ACTX F10: Source={source}, Active={windowActive}, Suspended={appSuspended}");
+
+        if (!windowActive || appSuspended)
+            return;
+
+        if (now - actxLastToggleTick < 150)
+        {
+            log("ACTX F10: Duplicate suppressed");
+            return;
+        }
+
+        actxLastToggleTick = now;
+
+        try
+        {
+            toggleActxMonitor();
+        }
+        catch (Exception ex)
+        {
+            log("ACTX toggle failed: " + ex);
+        }
+    }
+
+
+    // V21-3E.1C: Input activity diagnostics.
+    private long actxRawPrevious;
+    private long actxKeyPrevious;
+    private long actxPadPrevious;
+    private long actxCorePrevious;
+
+    private long actxMouseTick;
+    private long actxKeyboardTick;
+    private long actxGamepadTick;
+    private long actxPointerTick;
+
+    private string actxLastInput = "None";
+
+    private void resetActxInput()
+    {
+        actxRawPrevious = Interlocked.Read(ref rawMouse);
+        actxKeyPrevious = Interlocked.Read(ref keyCount);
+        actxPadPrevious = Interlocked.Read(ref diagnosticPadSamples);
+        actxCorePrevious = Interlocked.Read(ref coreMoves);
+
+        actxMouseTick = 0;
+        actxKeyboardTick = 0;
+        actxGamepadTick = 0;
+        actxPointerTick = 0;
+
+        actxLastInput = "None";
+    }
+
+    private static bool actxRecent(long now, long tick)
+    {
+        return tick > 0 && now - tick <= 1000;
+    }
+
+    private string sampleActxInput(long now)
+    {
+        long raw = Interlocked.Read(ref rawMouse);
+        long keys = Interlocked.Read(ref keyCount);
+        long pads = Interlocked.Read(ref diagnosticPadSamples);
+        long core = Interlocked.Read(ref coreMoves);
+
+        bool mouseChanged = raw > actxRawPrevious;
+        bool keyboardChanged = keys > actxKeyPrevious;
+        bool padChanged = pads > actxPadPrevious;
+        bool pointerChanged = core > actxCorePrevious;
+
+        actxRawPrevious = raw;
+        actxKeyPrevious = keys;
+        actxPadPrevious = pads;
+        actxCorePrevious = core;
+
+        if (mouseChanged)
+            actxMouseTick = now;
+
+        if (keyboardChanged)
+            actxKeyboardTick = now;
+
+        if (padChanged)
+            actxGamepadTick = now;
+
+        if (pointerChanged)
+            actxPointerTick = now;
+
+        int changed =
+            (mouseChanged ? 1 : 0) +
+            (keyboardChanged ? 1 : 0) +
+            (padChanged ? 1 : 0);
+
+        if (changed > 1)
+            actxLastInput = "Mixed signals";
+        else if (keyboardChanged)
+            actxLastInput = "Keyboard signal";
+        else if (padChanged)
+            actxLastInput = "Gamepad signal";
+        else if (mouseChanged)
+            actxLastInput = "Raw mouse signal";
+        else if (pointerChanged)
+            actxLastInput = "System pointer";
+
+        bool mouseActive = actxRecent(now, actxMouseTick);
+        bool keyboardActive = actxRecent(now, actxKeyboardTick);
+        bool padActive = actxRecent(now, actxGamepadTick);
+        bool pointerActive = actxRecent(now, actxPointerTick);
+
+        string current =
+            mouseActive || keyboardActive ||
+            padActive || pointerActive
+                ? actxLastInput
+                : "Idle";
+
+        return
+            $"Raw mouse: {(mouseActive ? "Active" : "Idle")}\n" +
+            $"Keyboard: {(keyboardActive ? "Active" : "Idle")}\n" +
+            $"Gamepad: {(padActive ? "Active" : "Idle")}\n" +
+            $"System pointer: {(pointerActive ? "Active" : "Idle")}\n" +
+            $"Active input: {current}\n" +
+            $"Last input: {actxLastInput}";
+    }
+
+
+    private void toggleActxMonitor()
+    {
+        bool show =
+            ActxMonitor.Visibility != Visibility.Visible;
+
+        ActxMonitor.Visibility = show
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        log($"ACTX MONITOR: Visible={show}");
+
+        if (!show)
+        {
+            actxTimer?.Stop();
+            return;
+        }
+
+        if (actxTimer == null)
+        {
+            actxTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(250)
+            };
+
+            actxTimer.Tick += (_, _) =>
+                refreshActxMonitor();
+        }
+
+        actxLastFrames = Interlocked.Read(
+            ref Veldrid.D3D11.UwpDiagnostics.PresentCount);
+
+        actxLastTick = Environment.TickCount64;
+        actxFps = 0;
+        resetActxInput();
+
+        refreshActxMonitor();
+
+        if (!appSuspended && windowActive)
+            actxTimer.Start();
+    }
+
+    private void refreshActxMonitor()
+    {
+        if (appSuspended || !windowActive ||
+            ActxMonitor.Visibility != Visibility.Visible)
+            return;
+
+        try
+        {
+            long now = Environment.TickCount64;
+            long frames = Interlocked.Read(
+                ref Veldrid.D3D11.UwpDiagnostics.PresentCount);
+
+            long elapsed = now - actxLastTick;
+
+            if (elapsed >= 200)
+            {
+                actxFps =
+                    (frames - actxLastFrames) * 1000.0
+                    / elapsed;
+
+                actxLastFrames = frames;
+                actxLastTick = now;
+            }
+
+            string frameTime = actxFps > 0
+                ? $"{1000.0 / actxFps:F2} ms"
+                : "N/A";
+
+            string mouse = "Unknown";
+            string keyboard = "Unknown";
+            int pads = Gamepad.Gamepads.Count;
+
+            try
+            {
+                mouse = new Windows.Devices.Input
+                    .MouseCapabilities().MousePresent > 0
+                    ? "Available" : "Not reported";
+
+                keyboard = new Windows.Devices.Input
+                    .KeyboardCapabilities().KeyboardPresent > 0
+                    ? "Available" : "Not reported";
+            }
+            catch { }
+
+            string inputActivity = sampleActxInput(now);
+
+            ActxMonitorText.Text =
+                $"FPS: {actxFps:F1}\n" +
+                $"Frame time: {frameTime}\n" +
+                "API: Direct3D 11\n" +
+                $"RAM: {mb(MemoryManager.AppMemoryUsage)} / " +
+                $"{mb(MemoryManager.AppMemoryUsageLimit)} MB\n" +
+                $"Input mode: {App.PointerMode}\n" +
+                $"Mouse: {mouse}\n" +
+                $"Keyboard: {keyboard}\n" +
+                $"Gamepads: {pads}\n" +
+                inputActivity;
+        }
+        catch (Exception ex)
+        {
+            ActxMonitorText.Text =
+                "Monitor unavailable: " + ex.Message;
+        }
+    }
+
+    private void updateActxLifecycle()
+    {
+        if (actxTimer == null)
+            return;
+
+        actxTimer.Stop();
+
+        if (windowActive && !appSuspended &&
+            ActxMonitor.Visibility == Visibility.Visible)
+        {
+            actxLastFrames = Interlocked.Read(
+                ref Veldrid.D3D11.UwpDiagnostics.PresentCount);
+
+            actxLastTick = Environment.TickCount64;
+            resetActxInput();
+            actxTimer.Start();
+        }
+    }
+
     private bool started;
     private bool windowActive = true;
     private bool appSuspended;
@@ -75,7 +336,7 @@ public sealed partial class MainPage : Page
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V18 - Initializing";
+        Info.Text = "osu! Xbox V22 Stage 2A - Initializing";
 
         osu.Framework.Logging.XboxLogRotation.Append(statusPath, "\n--- New session ---\n");
         bridge.AutomaticInput = App.PointerMode == "auto";
@@ -126,6 +387,8 @@ public sealed partial class MainPage : Page
 
     private void updateInputActivity()
     {
+        updateActxLifecycle();
+
         bool active = windowActive && !appSuspended;
 
         if (bridge.IsActive == active)
@@ -157,8 +420,65 @@ public sealed partial class MainPage : Page
         // so osu! still sees the press and decides what back means (leaving the app is then only possible through the Guide button).
         try { SystemNavigationManager.GetForCurrentView().BackRequested += (_, e) => e.Handled = true; } catch (Exception ex) { log("back handler failed: " + ex.Message); }
 
+        try
+        {
+            core.Dispatcher.AcceleratorKeyActivated += (_, e) =>
+            {
+                if (e.VirtualKey != VirtualKey.F10)
+                    return;
+
+                if (e.EventType == CoreAcceleratorKeyEventType.KeyDown ||
+                    e.EventType == CoreAcceleratorKeyEventType.SystemKeyDown)
+                {
+                    if (!e.KeyStatus.WasKeyDown)
+                        requestActxToggle("Accelerator");
+                }
+
+                e.Handled = true;
+            };
+
+            log("ACTX: Accelerator route registered");
+        }
+        catch (Exception ex)
+        {
+            log("ACTX: Accelerator registration failed: " + ex.Message);
+        }
+
+        // Optional visual test, disabled by default.
+        try
+        {
+            string monitorFlag = Path.Combine(
+                ApplicationData.Current.LocalFolder.Path,
+                "actx-monitor.txt");
+
+            if (File.Exists(monitorFlag) &&
+                File.ReadAllText(monitorFlag).Trim() == "1")
+            {
+                Loaded += (_, _) =>
+                {
+                    if (ActxMonitor.Visibility != Visibility.Visible)
+                        requestActxToggle("Startup flag");
+                };
+
+                log("ACTX: Startup visibility test enabled");
+            }
+        }
+        catch (Exception ex)
+        {
+            log("ACTX startup flag failed: " + ex.Message);
+        }
+
         core.KeyDown += (_, e) =>
         {
+            if (e.VirtualKey == VirtualKey.F10)
+            {
+                if (!e.KeyStatus.WasKeyDown)
+                    requestActxToggle("CoreWindow");
+
+                e.Handled = true;
+                return;
+            }
+
             // Auto-repeat is generated by the framework itself.
             keyCount++;
             if (!e.KeyStatus.WasKeyDown)
@@ -174,6 +494,12 @@ public sealed partial class MainPage : Page
         };
         core.KeyUp += (_, e) =>
         {
+            if (e.VirtualKey == VirtualKey.F10)
+            {
+                e.Handled = true;
+                return;
+            }
+
             int key = resolveKey(e);
 
             if (key >= 195 && key <= 218)
@@ -710,7 +1036,7 @@ public sealed partial class MainPage : Page
                         () =>
                         {
                             Info.Visibility = Visibility.Visible;
-                            Info.Text = "osu! Xbox V18 - Host error:\n"
+                            Info.Text = "osu! Xbox V22 Stage 2A - Host error:\n"
                                 + e.ToString();
                         });
             }
