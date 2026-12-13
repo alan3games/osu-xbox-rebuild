@@ -130,7 +130,7 @@ $editions = @(
     },
     @{
         Folder = "Experimental"
-        Identity = "ACTX.OsuXbox.Edge"
+        Identity = "Microsoft.MicrosoftEdge.UWPOSU"
         DisplayName = "osu! Xbox V22 Experimental"
         File = "osu-Xbox-V22-Edge-Experimental-x64.appx"
         Experimental = $true
