@@ -1,4 +1,4 @@
-name: Publish V22 Preview 2
+name: Feature V22 Preview 2 as latest release
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ jobs:
   publish:
     if: >-
       github.ref == 'refs/heads/v22-recovery' &&
-      (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'CI: publish V22 Preview 2')
+      (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'CI: feature V22 Preview 2 release')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -37,9 +37,9 @@ jobs:
               "Upstream-osu-LICENCE.txt": 1073,
           }
           actual = {a["name"]: a["size"] for a in r["assets"]}
-          if actual != expected or not r["isPrerelease"]:
+          if actual != expected or r["isDraft"]:
               raise RuntimeError("Unexpected release assets or release type")
           print("Verified five expected release assets")
           PY
-          gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease=false --latest
           gh release view "$RELEASE_TAG" --json name,tagName,isDraft,isPrerelease,url,assets --jq '{name,tagName,isDraft,isPrerelease,url,assets:[.assets[]|{name,size}]}'
