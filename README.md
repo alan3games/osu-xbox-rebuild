@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎮 ACTX | Xbox Rhythm Game Port
+# 🎮 ACTX | osu! Xbox
 
 **Unofficial osu! lazer port for Xbox Series X|S · Developer Mode**
 
