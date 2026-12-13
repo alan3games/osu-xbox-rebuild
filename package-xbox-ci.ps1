@@ -202,10 +202,25 @@ foreach ($edition in $editions) {
 
     Write-Host "Registering development certificate in CI..."
 
-    Import-Certificate `
-        -FilePath $certPath `
-        -CertStoreLocation "Cert:\CurrentUser\Root" |
-        Out-Null
+    $certProcess = Start-Process `
+        -FilePath "certutil.exe" `
+        -ArgumentList @(
+            "-f", "-user", "-addstore",
+            "TrustedPeople", ('"' + $certPath + '"')
+        ) `
+        -NoNewWindow `
+        -PassThru
+
+    if (-not $certProcess.WaitForExit(30000)) {
+        $certProcess.Kill()
+        throw "CI certificate registration timed out"
+    }
+
+    if ($certProcess.ExitCode -ne 0) {
+        throw "CI certificate registration failed"
+    }
+
+    Write-Host "CI certificate registration completed"
 
     Write-Host "Verifying APPX signature..."
 
