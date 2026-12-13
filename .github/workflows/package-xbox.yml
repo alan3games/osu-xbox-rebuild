@@ -2,9 +2,13 @@ name: Package osu Xbox APPX
 
 on:
   workflow_dispatch:
+  push:
+    branches: [v22-recovery]
+    paths: ['.github/workflows/package-xbox.yml']
 
 jobs:
   package:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'CI: launch V22 Preview 2 once'
     runs-on: windows-2025
     timeout-minutes: 120
 
