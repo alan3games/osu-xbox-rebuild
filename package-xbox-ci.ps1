@@ -205,8 +205,8 @@ foreach ($edition in $editions) {
     $certProcess = Start-Process `
         -FilePath "certutil.exe" `
         -ArgumentList @(
-            "-f", "-user", "-addstore",
-            "TrustedPeople", ('"' + $certPath + '"')
+            "-f", "-addstore",
+            "Root", ('"' + $certPath + '"')
         ) `
         -NoNewWindow `
         -PassThru
