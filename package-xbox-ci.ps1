@@ -32,7 +32,7 @@ Write-Host "Publishing NativeAOT..."
     -p:PublishAot=true `
     -p:SelfContained=true `
     -bl:publish-xbox.binlog `
-    -v:diag
+    -v:minimal
 
 if ($LASTEXITCODE -ne 0) {
     throw "NativeAOT publish failed"
@@ -188,6 +188,24 @@ foreach ($edition in $editions) {
         throw "APPX signing failed: $($edition.Folder)"
     }
 
+
+
+    if ($env:GITHUB_ACTIONS -ne "true") {
+        throw "Certificate trust setup requires GitHub Actions"
+    }
+
+    $certPath = "$out\OsuXboxDev.cer"
+
+    if (-not (Test-Path $certPath)) {
+        throw "Development certificate missing"
+    }
+
+    Write-Host "Registering development certificate in CI..."
+
+    Import-Certificate `
+        -FilePath $certPath `
+        -CertStoreLocation "Cert:\CurrentUser\Root" |
+        Out-Null
 
     Write-Host "Verifying APPX signature..."
 
