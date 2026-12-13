@@ -48,11 +48,11 @@ jobs:
           for edition, name in editions.items():
               directory = base / edition
               app = directory / name
-              expected = re.search(r"(?i)\\b[0-9a-f]{64}\\b", (directory / "SHA256.txt").read_text(encoding="utf-8-sig"))
+              expected = re.search(r"(?im)^\s*Hash\s*:\s*([0-9a-f]{64})\s*$", (directory / "SHA256.txt").read_text(encoding="utf-8-sig"))
               with app.open("rb") as f:
                   actual = hashlib.file_digest(f, "sha256").hexdigest()
-              if not expected or actual.lower() != expected.group(0).lower():
-                  raise RuntimeError(f"Hash mismatch: {name}")
+              if not expected or actual.lower() != expected.group(1).lower():
+                  raise RuntimeError(f"Hash verification failed: {name}; expected={expected.group(1) if expected else 'unreadable'} actual={actual}")
               shutil.copy2(app, out / name)
           cert = base / "controller" / "OsuXboxDev.cer"
           if cert.read_bytes() != (base / "experimental" / "OsuXboxDev.cer").read_bytes():
