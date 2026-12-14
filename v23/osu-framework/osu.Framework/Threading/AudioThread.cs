@@ -141,9 +141,15 @@ namespace osu.Framework.Threading
                 long delta = frames - previousAudioFrames;
 
                 Logger.Log(
-                    $"V16 AUDIO: Initialised={SDLAudioOutput.IsInitialised}, " +
+                    $"V23 AUDIO: Initialised={SDLAudioOutput.IsInitialised}, " +
                     $"Frames={frames}, Delta={delta}, " +
-                    $"RecoveryAttempts={audioRecoveryAttempts}",
+                    $"RecoveryAttempts={audioRecoveryAttempts}, " +
+                    $"Queue={SDLAudioOutput.QueueDepth}/{SDLAudioOutput.TargetQueueDepth}, " +
+                    $"QueueBudgetMs={SDLAudioOutput.QueueBudgetMilliseconds}, " +
+                    $"EmptyQueueEpisodes={SDLAudioOutput.EmptyQueueEpisodes}, " +
+                    $"QueueFallbacks={SDLAudioOutput.QueueFallbacks}, " +
+                    $"MaxRenderUs={SDLAudioOutput.TakeMaxRenderMicroseconds()}, " +
+                    $"MaxWorkerGapUs={SDLAudioOutput.TakeMaxWorkerGapMicroseconds()}",
                     "audio");
 
                 previousAudioFrames = frames;
