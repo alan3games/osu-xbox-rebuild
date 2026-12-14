@@ -1,0 +1,102 @@
+name: V23 client migration once
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/v23-client-migration-once.yml']
+permissions:
+  contents: write
+jobs:
+  migrate:
+    if: >-
+      github.event.head_commit.message == 'CI: migrate V23 client once'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Import pinned upstream source and merge compatible files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config core.autocrlf false
+          git fetch --no-tags --depth=1 https://github.com/ppy/osu.git b77b028f9a0256ce23b94ef7eb916648641553e7
+          git update-ref refs/v23-migration/base FETCH_HEAD
+          git fetch --no-tags --depth=1 https://github.com/ppy/osu.git refs/tags/2026.1117.0-lazer
+          git update-ref refs/v23-migration/target FETCH_HEAD
+          test "$(git rev-parse refs/v23-migration/target^{commit})" = "078f5a226368e62fd2974f8eb167303b41d71cab"
+          python3 - <<'PY'
+          import pathlib, subprocess, tempfile, os
+          root = pathlib.Path('v23/osu-aot')
+          def git(*args):
+              return subprocess.check_output(['git', *args])
+          def tree(ref):
+              entries = {}
+              for entry in git('ls-tree', '-rz', ref).split(b'\0'):
+                  if not entry: continue
+                  header, path = entry.split(b'\t', 1)
+                  mode, kind, sha = header.decode().split()
+                  if kind == 'blob': entries[path.decode()] = (mode, sha)
+              return entries
+          def blob(entry):
+              return git('cat-file', 'blob', entry[1])
+          def install(path, data, mode):
+              dest = root / path
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              dest.write_bytes(data)
+              dest.chmod(0o755 if mode == '100755' else 0o644)
+          base = tree('refs/v23-migration/base')
+          local = tree('HEAD:v23/osu-aot')
+          target = tree('refs/v23-migration/target')
+          applied, merged, pending, excluded = [], [], [], []
+          for path in sorted(set(base) | set(local) | set(target)):
+              a, b, c = base.get(path), local.get(path), target.get(path)
+              if b == c or a == c: continue
+              if path.startswith('.') or path in ('global.json', 'LICENCE'):
+                  excluded.append(path)
+                  continue
+              if a == b:
+                  if c is None:
+                      (root / path).unlink()
+                  else:
+                      install(path, blob(c), c[0])
+                  applied.append(path)
+              elif a and b and c and all(x[0] in ('100644','100755') for x in (a,b,c)):
+                  with tempfile.TemporaryDirectory() as td:
+                      files = [pathlib.Path(td)/x for x in ('local','base','upstream')]
+                      for f, e in zip(files, (b,a,c)): f.write_bytes(blob(e))
+                      proc = subprocess.run(['git','merge-file','--diff3','-p',*[str(f) for f in files]],capture_output=True)
+                      if proc.returncode == 0 and b[0] == a[0] == c[0]:
+                          install(path, proc.stdout, b[0])
+                          merged.append(path)
+                      else:
+                          pending.append(path)
+              else:
+                  pending.append(path)
+          report = [
+              '# V23 client migration - stage 1', '',
+              'Upstream target: 2026.1117.0-lazer (078f5a226368e62fd2974f8eb167303b41d71cab).',
+              'Comparison reference: b77b028f9a0256ce23b94ef7eb916648641553e7 (2026-10-28); closest inspected reference, not proven original base.',
+              'Only v23/osu-aot source and this report were changed. Original V22 and packaging identities are untouched.',
+              'This is an incomplete migration until pending files, framework compatibility and Xbox runtime tests are resolved.',
+              '', f'## Direct upstream changes ({len(applied)})', *['- '+p for p in applied],
+              '', f'## Clean three-way merges ({len(merged)})', *['- '+p for p in merged],
+              '', f'## Pending manual integration ({len(pending)})', *['- '+p for p in pending],
+              '', f'## Excluded upstream development metadata ({len(excluded)})', *['- '+p for p in excluded],
+              '', 'No APPX was built or published. No online or audio latency tests were performed.'
+          ]
+          pathlib.Path('v23/UPSTREAM-MIGRATION.md').write_text('\n'.join(report)+'\n',encoding='utf-8')
+          print('\n'.join(report))
+          PY
+          git add -- v23/osu-aot v23/UPSTREAM-MIGRATION.md
+          python3 - <<'PY'
+          import subprocess
+          paths=subprocess.check_output(['git','diff','--cached','--name-only','-z']).split(b'\0')
+          assert all(p.startswith(b'v23/') for p in paths if p), paths
+          assert any(p.startswith(b'v23/osu-aot/') for p in paths), 'No source changes'
+          PY
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "V23: integrate stable osu lazer client stage 1"
+          git push origin HEAD:main
