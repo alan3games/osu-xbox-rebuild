@@ -1,0 +1,33 @@
+name: Simplify V22 release notes
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/notes-v22-installation.yml'
+permissions:
+  contents: write
+jobs:
+  edit-notes:
+    if: github.event.head_commit.message == 'Docs: simplify V22 release installation'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Edit release description only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/release-notes.md <<'ACTX_NOTES'
+          ## 🛠 Installation
+          
+          1. Enable **Developer Mode** on your Xbox Series X|S and open Xbox Device Portal.
+          2. Download the APPX edition you want from the assets below:
+             - **Controller** — Xbox controller.
+             - **Experimental** — physical USB mouse support.
+          3. Install the selected APPX through Xbox Device Portal. Use `OsuXboxDev.cer` if the certificate is required, and install any dependencies requested by Device Portal.
+          4. In Dev Home, select **Game mode** for osu!.
+          5. Launch the game. In the Experimental edition, keep the system cursor visible to avoid frozen click coordinates.
+          
+          Unofficial community preview. Credits and licence information are available in the repository.
+          
+          ACTX_NOTES
+          gh release edit v22-preview-2 --repo "$GITHUB_REPOSITORY" --notes-file /tmp/release-notes.md
+          gh release view v22-preview-2 --repo "$GITHUB_REPOSITORY" --json body,tagName,isDraft,isPrerelease
