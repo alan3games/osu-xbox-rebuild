@@ -305,7 +305,7 @@ public sealed partial class MainPage : Page
 
     // Select the experimental backend by our own edition label, not by publisher identity.
     private readonly bool experimentalEdition =
-        Windows.ApplicationModel.Package.Current.DisplayName == "osu! Xbox V22 Experimental";
+        Windows.ApplicationModel.Package.Current.DisplayName == "osu! Xbox V23 Experimental";
 
     private bool experimentalMouse => experimentalEdition && App.PointerMode == "auto";
     private bool experimentalNativeMouse => experimentalEdition && App.PointerMode == "usb-raw-native";
@@ -645,7 +645,7 @@ public sealed partial class MainPage : Page
         BootDiagnostics.Write("06 MainPage constructor");
         InitializeComponent();
         BootDiagnostics.Write("07 MainPage XAML ready");
-        Info.Text = "osu! Xbox V22 Stage 2A - Initializing";
+        Info.Text = "osu! Xbox V23 Preview 1 - Initializing";
 
         osu.Framework.Logging.XboxLogRotation.Append(statusPath, "\n--- New session ---\n");
         bridge.AutomaticInput = App.PointerMode == "auto";
@@ -1409,7 +1409,7 @@ public sealed partial class MainPage : Page
                         () =>
                         {
                             Info.Visibility = Visibility.Visible;
-                            Info.Text = "osu! Xbox V22 Stage 2A - Host error:\n"
+                            Info.Text = "osu! Xbox V23 Preview 1 - Host error:\n"
                                 + e.ToString();
                         });
             }

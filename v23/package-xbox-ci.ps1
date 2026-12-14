@@ -92,7 +92,7 @@ $manifest = $manifest.Replace(
 
 $manifest = $manifest.Replace(
     'Version="1.0.0.0"',
-    'Version="1.0.22.0" ProcessorArchitecture="x64"'
+    'Version="1.0.23.0" ProcessorArchitecture="x64"'
 )
 
 $manifest | Set-Content `
@@ -119,20 +119,20 @@ Export-Certificate `
     Out-Null
 
 
-# V22 dual package infrastructure.
+# V23 dual package infrastructure.
 $editions = @(
     @{
         Folder = "Normal"
         Identity = "OsuXboxUwpOsu"
-        DisplayName = "osu! Xbox V22"
-        File = "osu-Xbox-V22-Controller-x64.appx"
+        DisplayName = "osu! Xbox V23"
+        File = "osu-Xbox-V23-Controller-x64.appx"
         Experimental = $false
     },
     @{
         Folder = "Experimental"
         Identity = "Microsoft.MicrosoftEdge.UWPOSU"
-        DisplayName = "osu! Xbox V22 Experimental"
-        File = "osu-Xbox-V22-Edge-Experimental-x64.appx"
+        DisplayName = "osu! Xbox V23 Experimental"
+        File = "osu-Xbox-V23-Edge-Experimental-x64.appx"
         Experimental = $true
     }
 )
@@ -251,4 +251,4 @@ Get-ChildItem $out -Recurse -File |
     Select-Object Name,Length |
     Format-Table
 
-Write-Host "V22 DUAL PACKAGE COMPLETED"
+Write-Host "V23 DUAL PACKAGE COMPLETED"

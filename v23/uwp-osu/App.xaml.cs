@@ -18,7 +18,7 @@ sealed partial class App : Application
 
     public App()
     {
-        BootDiagnostics.Write("V22 BUILD - 01 App constructor");
+        BootDiagnostics.Write("V23 BUILD - 01 App constructor");
         InitializeComponent();
         BootDiagnostics.Write("02 App XAML initialized");
 
