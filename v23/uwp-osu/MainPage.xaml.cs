@@ -166,7 +166,7 @@ public sealed partial class MainPage : Page
             ? Visibility.Visible
             : Visibility.Collapsed;
 
-        log($"ACTX MONITOR: Visible={show}");
+        log($"INPUT MONITOR: Visible={show}");
 
         if (!show)
         {

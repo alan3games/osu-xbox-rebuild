@@ -21,7 +21,7 @@
                 IsHitTestVisible="False"
                 Visibility="Collapsed">
             <StackPanel>
-                <TextBlock Text="ACTX INPUT MONITOR"
+                <TextBlock Text="INPUT MONITOR"
                            Foreground="White"
                            FontSize="18"
                            FontWeight="SemiBold"/>
