@@ -3,7 +3,7 @@
 Upstream target: 2026.1117.0-lazer (078f5a226368e62fd2974f8eb167303b41d71cab).
 Comparison reference: b77b028f9a0256ce23b94ef7eb916648641553e7 (2026-10-28); closest inspected reference, not proven original base.
 Only v23/osu-aot source and this report were changed. Original V22 and packaging identities are untouched.
-This is an incomplete migration until pending files, framework compatibility and Xbox runtime tests are resolved.
+Client file integration is complete for the selected upstream delta; local framework compatibility and Xbox runtime tests remain pending.
 
 ## Direct upstream changes (155)
 - osu.Android.props
@@ -167,8 +167,10 @@ This is an incomplete migration until pending files, framework compatibility and
 - osu.Game/OsuGame.cs
 - osu.Game/OsuGameBase.cs
 
-## Pending manual integration (1)
-- osu.Game/osu.Game.csproj
+## Manual integration (1)
+- osu.Game/osu.Game.csproj: updated ppy.osu.Game.Resources to 2026.1112.1, preserving the local Xbox framework reference, source generator, and conditional Xbox exclusions. Official framework target is 2026.1117.0; local framework compatibility is not yet verified.
+
+## Pending manual integration (0)
 
 ## Excluded upstream development metadata (2)
 - .github/workflows/_diffcalc_processor.yml
