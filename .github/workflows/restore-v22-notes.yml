@@ -1,0 +1,58 @@
+name: Restore V22 release details
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/restore-v22-notes.yml'
+permissions:
+  contents: write
+jobs:
+  edit-notes:
+    if: >-
+      github.event.head_commit.message == 'Docs: restore V22 release details'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Edit release description only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/release-notes.md <<'ACTX_NOTES'
+          # 🎮 ACTX Xbox Port — V22 Preview 2
+          
+          **USB mouse milestone | Xbox Series X|S | Developer Mode | x64**
+          
+          > [!IMPORTANT]
+          > Experimental community preview. Physical mouse movement, clicks and scroll were reported working by the maintainer while the system cursor is visible. No affiliation with Microsoft or ppy.
+          
+          ## ✨ What's new
+          
+          - Two independent APPX editions: Controller and Experimental.
+          - Experimental CoreWindow absolute movement and MouseDevice relative fallback.
+          - GameInput polling connected to the game bridge in an isolated experimental mode; hardware verification pending.
+          - ACTX performance and input monitor (F10), cursor visibility test (F8), and mouse diagnostics.
+          - Both APPX packages compiled, signed and signature-verified in CI.
+          
+          ## 📦 Downloads
+          
+          | Asset | Purpose |
+          |---|---|
+          | osu-Xbox-V22-Controller-x64.appx | Existing controller input route |
+          | osu-Xbox-V22-Edge-Experimental-x64.appx | USB mouse testing |
+          | OsuXboxDev.cer | Matching development certificate |
+          | SHA256SUMS.txt | Package and certificate integrity checks |
+          | Upstream-osu-LICENCE.txt | Original game code licence |
+          
+          ## 🛠 Installation
+          
+          Deploy the chosen APPX via Xbox Device Portal in Developer Mode with its matching certificate where required, satisfy any dependencies reported by Device Portal, and select Game mode in Dev Home. Keep the system cursor visible in Experimental.
+          
+          ## ⚠️ Known issues
+          
+          - Hiding the system cursor may freeze click coordinates at the last visible position.
+          - Exclusive GameInput, controller regression, long-session audio and online gameplay still require testing.
+          - Each package has independent LocalState. Existing data does not automatically migrate.
+          
+          Credits: ppy / osu! team, mareczek1113 (original Xbox port), ACTX, and upstream graphics/audio contributors. Game code is MIT licensed; [resources](https://github.com/ppy/osu-resources), fonts and trademarks have separate terms.
+          ACTX_NOTES
+          gh release edit v22-preview-2 --repo "$GITHUB_REPOSITORY" --notes-file /tmp/release-notes.md
+          gh release view v22-preview-2 --repo "$GITHUB_REPOSITORY" --json body,tagName,isDraft,isPrerelease
