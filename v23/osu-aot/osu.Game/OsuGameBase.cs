@@ -396,6 +396,8 @@ namespace osu.Game
 
             base.Content.Add(rulesetConfigCache);
 
+            base.Content.Add(rankedPlayDivisionStore);
+
             PreviewTrackManager previewTrackManager;
             dependencies.Cache(previewTrackManager = new PreviewTrackManager(BeatmapManager.BeatmapTrackStore));
             base.Content.Add(previewTrackManager);
