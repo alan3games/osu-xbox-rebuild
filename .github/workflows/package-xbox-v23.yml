@@ -3,7 +3,7 @@ name: Package osu Xbox V23 APPX
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [v23-ci-fix]
     paths: ['.github/workflows/package-xbox-v23.yml']
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   package:
     if: >-
-      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'CI: launch V23 Preview 1 once'
+      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'CI: fix V23 Git version history and rebuild'
     runs-on: windows-2025
     timeout-minutes: 120
 
@@ -20,7 +20,7 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Install .NET 10
         uses: actions/setup-dotnet@v4
