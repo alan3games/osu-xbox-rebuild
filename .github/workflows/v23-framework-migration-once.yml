@@ -1,0 +1,110 @@
+name: V23 framework migration once
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/v23-framework-migration-once.yml']
+permissions:
+  contents: write
+jobs:
+  migrate:
+    if: >-
+      github.event.head_commit.message == 'CI: migrate V23 framework once'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Integrate pinned framework delta
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config core.autocrlf false
+          git fetch --no-tags --depth=1 https://github.com/ppy/osu-framework.git 06e28ecb30f9136304a4cd8889550884bf05a346
+          git update-ref refs/v23-framework/base FETCH_HEAD
+          git fetch --no-tags --depth=1 https://github.com/ppy/osu-framework.git refs/tags/2026.1117.0
+          git update-ref refs/v23-framework/target FETCH_HEAD
+          test "$(git rev-parse refs/v23-framework/target^{commit})" = "932a5529e34eb8a0f993d51f3c3d501faf921055"
+          python3 - <<'PY'
+          import pathlib, subprocess, tempfile
+          root = pathlib.Path('v23/osu-framework')
+          def git(*args):
+              return subprocess.check_output(['git', *args])
+          def tree(ref):
+              entries = {}
+              for entry in git('ls-tree', '-rz', ref).split(b'\0'):
+                  if not entry: continue
+                  header, path = entry.split(b'\t', 1)
+                  mode, kind, sha = header.decode().split()
+                  if kind == 'blob': entries[path.decode()] = (mode, sha)
+              return entries
+          def blob(entry):
+              return git('cat-file', 'blob', entry[1])
+          def install(path, data, mode):
+              dest = root / path
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              dest.write_bytes(data)
+              dest.chmod(0o755 if mode == '100755' else 0o644)
+          base = tree('refs/v23-framework/base')
+          local = tree('HEAD:v23/osu-framework')
+          target = tree('refs/v23-framework/target')
+          applied, merged, pending, excluded, manual = [], [], [], [], []
+          for path in sorted(set(base) | set(local) | set(target)):
+              a,b,c = base.get(path),local.get(path),target.get(path)
+              if b == c or a == c: continue
+              if path.startswith('.') or path in ('global.json','LICENCE'):
+                  excluded.append(path)
+                  continue
+              if a == b:
+                  if c is None: (root/path).unlink()
+                  else: install(path,blob(c),c[0])
+                  applied.append(path)
+              elif path == 'osu.Framework/osu.Framework.csproj':
+                  old = b'Include="ppy.osu.Framework.NativeLibs" Version="2026.1029.0"'
+                  new = b'Include="ppy.osu.Framework.NativeLibs" Version="2026.1113.0-nativelibs"'
+                  data = blob(b)
+                  assert data.count(old) == 1 and new in blob(c)
+                  install(path,data.replace(old,new),b[0])
+                  manual.append(path)
+              elif a and b and c and all(x[0] in ('100644','100755') for x in (a,b,c)):
+                  with tempfile.TemporaryDirectory() as td:
+                      files = [pathlib.Path(td)/x for x in ('local','base','upstream')]
+                      for f,e in zip(files,(b,a,c)): f.write_bytes(blob(e))
+                      proc = subprocess.run(['git','merge-file','--diff3','-p',*[str(f) for f in files]],capture_output=True)
+                      if proc.returncode == 0 and b[0] == a[0] == c[0]:
+                          install(path,proc.stdout,b[0])
+                          merged.append(path)
+                      else: pending.append(path)
+              else: pending.append(path)
+          audio = (root/'osu.Framework/Threading/AudioThread.cs').read_text(encoding='utf-8-sig')
+          assert 'SDLAudioOutput.Init' in audio and 'monitorXboxAudio' in audio and 'SDLAudioOutput.Shutdown' in audio
+          project = (root/'osu.Framework/osu.Framework.csproj').read_text(encoding='utf-8-sig')
+          assert '../../veldrid-source/src/Veldrid/Veldrid.csproj' in project and 'Vortice.XAudio2' in project and 'XboxPort' in project
+          report = [
+              '# V23 framework migration - stage 2','',
+              'Target: osu-framework 2026.1117.0 (932a5529e34eb8a0f993d51f3c3d501faf921055).',
+              'Comparison reference: 2026.1019.0 (06e28ecb30f9136304a4cd8889550884bf05a346), not a proven original base.',
+              'Existing Xbox-specific paths and modifications are retained unless cleanly merged. XAudio2 and local Veldrid are preserved.',
+              'NativeLibs reference updated to official 2026.1113.0-nativelibs; restore and Xbox compatibility not yet verified.',
+              '',f'## Direct changes ({len(applied)})',*['- '+p for p in applied],
+              '',f'## Clean merges ({len(merged)})',*['- '+p for p in merged],
+              '',f'## Manual integrations ({len(manual)})',*['- '+p for p in manual],
+              '',f'## Pending conflicts ({len(pending)})',*['- '+p for p in pending],
+              '',f'## Excluded metadata ({len(excluded)})',*['- '+p for p in excluded],
+              '', 'No APPX compilation or Xbox runtime test performed. No latency improvement is claimed.'
+          ]
+          pathlib.Path('v23/FRAMEWORK-MIGRATION.md').write_text('\n'.join(report)+'\n',encoding='utf-8')
+          print('\n'.join(report))
+          PY
+          git add -- v23/osu-framework v23/FRAMEWORK-MIGRATION.md
+          python3 - <<'PY'
+          import subprocess
+          paths=subprocess.check_output(['git','diff','--cached','--name-only','-z']).split(b'\0')
+          assert all(p.startswith(b'v23/osu-framework/') or p == b'v23/FRAMEWORK-MIGRATION.md' for p in paths if p)
+          assert any(p.startswith(b'v23/osu-framework/') for p in paths)
+          PY
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "V23: integrate framework 2026.1117.0 stage 2"
+          git push origin HEAD:main
