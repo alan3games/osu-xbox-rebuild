@@ -8,7 +8,8 @@ permissions:
   contents: write
 jobs:
   edit-notes:
-    if: github.event.head_commit.message == 'Docs: simplify V22 release installation'
+    if: >-
+      github.event.head_commit.message == 'Docs: apply simplified V22 installation'
     runs-on: ubuntu-latest
     steps:
       - name: Edit release description only
