@@ -1,0 +1,36 @@
+name: Update V23 release notes
+on:
+  push:
+    branches: [v23-ci-fix]
+    paths: ['.github/workflows/v23-release-notes-once.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    if: >-
+      github.event.head_commit.message == 'CI: document V23 beatmap catalogue'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Update only V23 Preview 1 release notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view v23-preview-1 --json body,id,isDraft,isPrerelease > original.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          release = json.loads(Path('original.json').read_text())
+          assert release['isPrerelease'] and not release['isDraft']
+          text = release['body']
+          line = '- Beatmap catalogue remains functional on Xbox after the November 2026 client update, as reported in hardware testing.'
+          anchor = 'alongside framework updates and updated game resources.'
+          assert text.count(anchor) == 1
+          if line not in text:
+              text = text.replace(anchor, anchor + '\n' + line, 1)
+          Path('release-notes.md').write_text(text, encoding='utf-8')
+          PY
+          gh release edit v23-preview-1 --notes-file release-notes.md
