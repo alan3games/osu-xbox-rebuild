@@ -8,11 +8,11 @@ permissions:
 jobs:
   attribution:
     if: >-
-      github.event.head_commit.message == 'CI: standardize original port attribution in V22 and V23'
+      github.event.head_commit.message == 'CI: simplify fork attribution'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Standardize attribution in both release descriptions
+      - name: Simplify attribution in both release descriptions
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -20,26 +20,19 @@ jobs:
         run: |
           set -euo pipefail
           for tag in v22-preview-2 v23-preview-1; do
-            gh release view "$tag" --json body,isDraft,isPrerelease > "$tag.json"
+            gh release view "$tag" --json body,isDraft > "$tag.json"
           done
           python3 - <<'PY'
           import json
           from pathlib import Path
-          attribution = "ACTX is an unofficial community fork of the [original Xbox UWP port by mareczek1113](https://github.com/mareczek1113/osu-xbox), independently maintained for Xbox Series X|S in Developer Mode (x64)."
+          old = "ACTX is an unofficial community fork of the [original Xbox UWP port by mareczek1113](https://github.com/mareczek1113/osu-xbox), independently maintained for Xbox Series X|S in Developer Mode (x64)."
           for tag in ('v22-preview-2', 'v23-preview-1'):
               r = json.loads(Path(f'{tag}.json').read_text())
               assert not r['isDraft']
               body = r['body']
-              if attribution not in body:
-                  if tag == 'v22-preview-2':
-                      anchor = '**USB mouse milestone | Xbox Series X|S | Developer Mode | x64**'
-                      assert body.count(anchor) == 1
-                      body = body.replace(anchor, anchor + '\n\n' + attribution, 1)
-                  else:
-                      anchor = 'Unofficial community fork for Xbox Series X|S in Developer Mode (x64).'
-                      assert body.count(anchor) == 1
-                      body = body.replace(anchor, attribution, 1)
-              Path(f'{tag}.md').write_text(body, encoding='utf-8')
+              assert body.count(old) == 1
+              replacement = "Unofficial community fork." if tag == 'v22-preview-2' else "Unofficial community fork for Xbox Series X|S in Developer Mode (x64)."
+              Path(f'{tag}.md').write_text(body.replace(old, replacement, 1), encoding='utf-8')
           PY
           for tag in v22-preview-2 v23-preview-1; do
             gh release edit "$tag" --notes-file "$tag.md"
