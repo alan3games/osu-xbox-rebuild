@@ -1,0 +1,96 @@
+name: Publish V23 Preview 1
+on:
+  push:
+    branches: [v23-ci-fix]
+    paths: ['.github/workflows/publish-v23-preview-1.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    if: github.event.head_commit.message == 'CI: publish V23 Preview 1 from verified build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 346f49b2368a45372d3e3ca0dd301f656d97ce41
+          persist-credentials: false
+      - name: Collect verified build artifacts and publish prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p release normal experimental
+          gh run download 49417300534 --name osu-Xbox-V23-Controller-x64 --dir normal
+          gh run download 49417300534 --name osu-Xbox-V23-Edge-Experimental-x64 --dir experimental
+          for spec in "normal:osu-Xbox-V23-Controller-x64.appx" "experimental:osu-Xbox-V23-Edge-Experimental-x64.appx"; do
+            dir="${spec%%:*}"; file="${spec#*:}"
+            test -s "$dir/$file"
+            expected=$(grep -Eio "[a-f0-9]{64}" "$dir/SHA256.txt" | head -n 1 | tr "[:upper:]" "[:lower:]")
+            actual=$(sha256sum "$dir/$file" | cut -d " " -f 1)
+            test "$expected" = "$actual"
+            cp "$dir/$file" release/
+          done
+          cmp normal/OsuXboxDev.cer experimental/OsuXboxDev.cer
+          cp normal/OsuXboxDev.cer release/
+          cp v23/LICENSE-ACTX release/ACTX-LICENCE.txt
+          cp v23/osu-aot/LICENCE release/Upstream-osu-LICENCE.txt
+          cp v23/osu-framework/LICENCE release/Upstream-framework-LICENCE.txt
+          cp v23/veldrid-source/LICENSE release/Veldrid-LICENCE.txt
+          cat > release/Original-Xbox-Port-LICENCE.txt <<'ORIGIN_LICENCE'
+          MIT License
+          
+          Copyright (c) 2026 Mareczek
+          
+          Permission is hereby granted, free of charge, to any person obtaining a copy
+          of this software and associated documentation files (the "Software"), to deal
+          in the Software without restriction, including without limitation the rights
+          to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+          copies of the Software, and to permit persons to whom the Software is
+          furnished to do so, subject to the following conditions:
+          
+          The above copyright notice and this permission notice shall be included in all
+          copies or substantial portions of the Software.
+          
+          THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+          IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+          FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+          AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+          LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+          OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+          SOFTWARE.
+          ORIGIN_LICENCE
+          (cd release && sha256sum *.appx *.cer > SHA256SUMS.txt)
+          cat > release-notes.md <<'RELEASE_NOTES'
+          # ACTX osu! Xbox — V23 Preview 1
+          
+          Unofficial community fork for Xbox Series X|S in Developer Mode (x64).
+          
+          ## What's new
+          - Integrated osu!lazer's November 17, 2026 update (upstream target 2026.1117.0-lazer), alongside framework updates and updated game resources.
+          - Experimental XAudio2 improvements: audio buffer prefill, adaptive 30/20 ms audio queue budget, automatic fallback when timing or starvation thresholds are exceeded, and expanded audio diagnostics.
+          - Updated Input Monitor (F10).
+          - Controller and Experimental editions, compiled, signed and signature-verified in CI.
+          
+          The audio queue budget is not a measured end-to-end latency. This is a development preview, not a stable release.
+          
+          ## Credits
+          - [mareczek1113](https://github.com/mareczek1113/osu-xbox) — original Xbox UWP port.
+          - [ppy / osu! team](https://github.com/ppy/osu) — osu!lazer and framework.
+          - ACTX Gaming and upstream contributors — Xbox compatibility, maintenance and improvements.
+          - Game resources, fonts and third-party assets remain subject to their respective licences. [Resources licence information](https://github.com/ppy/osu-resources).
+          
+          No affiliation with Microsoft or ppy. Use the matching development certificate and only install packages from trusted sources. Back up your local game data before upgrading.
+          
+          [Build run](https://github.com/alan3games/osu-xbox-rebuild/actions/runs/49417300534) · [Source commit](https://github.com/alan3games/osu-xbox-rebuild/commit/346f49b2368a45372d3e3ca0dd301f656d97ce41)
+          RELEASE_NOTES
+          if gh release view v23-preview-1 >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace it" >&2
+            exit 1
+          fi
+          gh release create v23-preview-1 release/* --target 346f49b2368a45372d3e3ca0dd301f656d97ce41 --draft --prerelease --title "ACTX Xbox Port | V23 Preview 1 — November Update" --notes-file release-notes.md
+          gh release edit v23-preview-1 --draft=false --prerelease
+          gh release view v23-preview-1 --json url,isDraft,isPrerelease,assets
